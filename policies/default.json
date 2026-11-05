@@ -1,0 +1,40 @@
+{
+  "apiVersion": "monitoring.job/v1alpha1",
+  "kind": "PIIPolicy",
+  "metadata": { "name": "default", "version": 1, "checksum": "b4e2112bc449ac12721ca05a40d29d73964eb74c1d578d767cb318978312646c" },
+  "spec": {
+    "evaluationMode": "FIRST_MATCH",
+    "defaults": { "action": "OBSERVE", "onScanError": "FAIL_OPEN" },
+    "detectors": [
+      { "id": "builtin-phone", "piiType": "Phone", "type": "REGEX", "enabled": true, "pattern": "\\d{3}-\\d{3}-\\d{4}", "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-ssn", "piiType": "SSN", "type": "REGEX", "enabled": true, "pattern": "\\d{3}-\\d{2}-\\d{4}", "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-email", "piiType": "Email", "type": "REGEX", "enabled": true, "pattern": "[^\\s@]+@[^\\s@]+\\.[^\\s@]+", "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-creditcard", "piiType": "CreditCard", "type": "REGEX", "enabled": true, "pattern": "\\d{4}-\\d{4}-\\d{4}-\\d{4}", "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-phone-th", "piiType": "Phone", "type": "REGEX", "enabled": true, "pattern": "(?:\\+66|\\b0)[ -]?(?:[689]\\d|2)[ -]?\\d{3}[ -]?\\d{4}\\b", "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-national-id", "piiType": "NationalId", "type": "REGEX", "enabled": true, "pattern": "\\b\\d-\\d{4}-\\d{5}-\\d{2}-\\d\\b|\\b\\d{13}\\b", "minimumConfidence": 1.0, "validator": "THAI_NATIONAL_ID", "version": "1" },
+      { "id": "builtin-passport", "piiType": "Passport", "type": "REGEX", "enabled": true, "pattern": "\\b[A-Z]{1,2}\\d{6,8}\\b", "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-passport-field", "piiType": "Passport", "type": "FIELD_NAME", "enabled": true, "fieldNames": ["passport", "passportNo", "passportNumber"], "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-bank-account", "piiType": "BankAccount", "type": "REGEX", "enabled": true, "pattern": "\\b\\d{3}-\\d-\\d{5}-\\d\\b", "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-bank-account-field", "piiType": "BankAccount", "type": "FIELD_NAME", "enabled": true, "fieldNames": ["bankAccount", "bankAccountNo", "bankAccountNumber", "accountNumber", "accountNo", "iban"], "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-ip", "piiType": "IPAddress", "type": "REGEX", "enabled": true, "pattern": "\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b|\\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\\b", "minimumConfidence": 1.0, "validator": "IP", "version": "1" },
+      { "id": "builtin-dob-field", "piiType": "DateOfBirth", "type": "FIELD_NAME", "enabled": true, "fieldNames": ["dob", "dateOfBirth", "birthDate", "birthday"], "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-person-name-field", "piiType": "PersonName", "type": "FIELD_NAME", "enabled": true, "fieldNames": ["firstName", "lastName", "fullName", "middleName", "customerName", "patientName"], "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-address-field", "piiType": "Address", "type": "FIELD_NAME", "enabled": true, "fieldNames": ["address", "streetAddress", "homeAddress", "shippingAddress", "billingAddress"], "minimumConfidence": 1.0, "version": "1" },
+      { "id": "builtin-address-words", "piiType": "AddressHint", "type": "DICTIONARY", "enabled": true, "words": ["soi", "moo", "tambon", "amphoe", "khwaeng", "khet"], "minimumConfidence": 1.0, "version": "1" },
+      { "id": "demo-forbidden-term", "piiType": "ForbiddenTerm", "type": "DICTIONARY", "enabled": true, "words": ["Bad_Apple"], "minimumConfidence": 1.0, "version": "1" },
+      { "id": "demo-output-term", "piiType": "OutputTerm", "type": "DICTIONARY", "enabled": true, "words": ["Rotten_Core"], "minimumConfidence": 1.0, "version": "1" }
+    ],
+    "rules": [
+      { "id": "redact-phone-ssn", "priority": 100, "match": { "sources": ["JOB_PAYLOAD", "JOB_RESULT", "ERROR_MESSAGE", "STRUCTURED_LOG"], "piiTypes": ["Phone", "SSN"] }, "action": { "type": "REDACT" } },
+      { "id": "redact-identifiers", "priority": 110, "match": { "sources": ["JOB_PAYLOAD", "JOB_RESULT", "ERROR_MESSAGE", "STRUCTURED_LOG"], "piiTypes": ["NationalId", "Passport", "BankAccount"] }, "action": { "type": "REDACT" } },
+      { "id": "redact-personal-details", "priority": 120, "match": { "sources": ["JOB_PAYLOAD", "JOB_RESULT", "ERROR_MESSAGE", "STRUCTURED_LOG"], "piiTypes": ["PersonName", "Address", "DateOfBirth"] }, "action": { "type": "REDACT" } },
+      { "id": "redact-ip-address", "priority": 130, "match": { "sources": ["JOB_PAYLOAD", "JOB_RESULT", "ERROR_MESSAGE", "STRUCTURED_LOG"], "piiTypes": ["IPAddress"] }, "action": { "type": "REDACT" } },
+      { "id": "observe-address-words", "priority": 140, "match": { "sources": ["JOB_PAYLOAD", "JOB_RESULT", "ERROR_MESSAGE", "STRUCTURED_LOG"], "piiTypes": ["AddressHint"] }, "action": { "type": "OBSERVE" } },
+      { "id": "mask-creditcard", "priority": 200, "match": { "sources": ["JOB_PAYLOAD", "JOB_RESULT", "ERROR_MESSAGE", "STRUCTURED_LOG"], "piiTypes": ["CreditCard"] }, "action": { "type": "MASK", "mask": { "strategy": "FULL", "maskCharacter": "*" } } },
+      { "id": "mask-email", "priority": 300, "match": { "sources": ["JOB_PAYLOAD", "JOB_RESULT", "ERROR_MESSAGE", "STRUCTURED_LOG"], "piiTypes": ["Email"] }, "action": { "type": "MASK", "mask": { "strategy": "EMAIL", "visibleCharacters": 2, "maskCharacter": "*", "domainMode": "PRESERVE" } } },
+      { "id": "redact-pii-in-metadata", "priority": 400, "match": { "sources": ["JOB_METADATA"] }, "action": { "type": "REDACT" } },
+      { "id": "block-forbidden-term", "priority": 900, "match": { "sources": ["JOB_PAYLOAD"], "piiTypes": ["ForbiddenTerm"] }, "action": { "type": "BLOCK" } },
+      { "id": "block-output-term", "priority": 901, "match": { "sources": ["JOB_RESULT", "ERROR_MESSAGE", "STRUCTURED_LOG"], "piiTypes": ["OutputTerm"] }, "action": { "type": "BLOCK" } }
+    ]
+  }
+}

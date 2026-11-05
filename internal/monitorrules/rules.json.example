@@ -1,0 +1,29 @@
+{
+  "apiVersion": "monitoring.job/v1alpha1",
+  "kind": "MonitoringRules",
+  "metadata": {
+    "name": "default",
+    "version": 2,
+    "description": "Per-job-type monitoring limits (seconds). MONITORING ONLY: nothing here stops a running job. A job type's own value beats the default, field by field. Anything not set keeps the old behaviour: stuck uses RUN_SILENT_AFTER_SECONDS (60s), a missed schedule uses 300s, and there is no duration check."
+  },
+  "spec": {
+    "defaults": {
+      "expected_duration_seconds": 30,
+      "warning_after_seconds": 90,
+      "timeout_seconds": 120,
+      "stuck_after_seconds": 60,
+      "allowed_schedule_delay_seconds": 300
+    },
+    "job_types": {
+      "send_email": {
+        "expected_duration_seconds": 5,
+        "timeout_seconds": 20
+      },
+      "generate_report": {
+        "expected_duration_seconds": 300,
+        "warning_after_seconds": 600,
+        "timeout_seconds": 900
+      }
+    }
+  }
+}

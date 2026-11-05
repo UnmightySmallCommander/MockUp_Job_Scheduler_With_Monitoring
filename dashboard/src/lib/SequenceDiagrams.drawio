@@ -1,0 +1,408 @@
+<mxfile host="app.diagrams.net" pages="3">
+  <diagram name="Worker" id="va5d0zVNguCLtJgrSiO1">
+    <mxGraphModel dx="1372" dy="789" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1350" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="wll0" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;Queue&lt;/b&gt;" vertex="1">
+          <mxGeometry height="578" width="190" x="60" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="wll1" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;Worker&lt;/b&gt;" vertex="1">
+          <mxGeometry height="578" width="190" x="320" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="wll2" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;Database&lt;/b&gt;" vertex="1">
+          <mxGeometry height="578" width="190" x="580" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="wll3" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;Handler&lt;/b&gt;" vertex="1">
+          <mxGeometry height="578" width="190" x="840" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="wll4" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;PII engine&lt;/b&gt;" vertex="1">
+          <mxGeometry height="578" width="190" x="1100" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="wb0" parent="1" style="html=1;points=[];perimeter=orthogonalPerimeter;fillColor=#ffffff;strokeColor=#595959;" value="" vertex="1">
+          <mxGeometry height="530" width="14" x="408" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="wm0" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Ask for new deliveries on this queue">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="415" y="119" as="sourcePoint" />
+            <mxPoint x="155" y="119" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm1" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endSize=9;dashed=1;rounded=0;fontSize=13;fontColor=#595959;" value="One delivery envelope">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="155" y="147" as="sourcePoint" />
+            <mxPoint x="415" y="147" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ws2" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=6;verticalAlign=middle;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Stop here if it is already at its limit of running jobs">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="473" y="160" />
+              <mxPoint x="473" y="186" />
+            </Array>
+            <mxPoint x="422" y="160" as="sourcePoint" />
+            <mxPoint x="422" y="186" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm3" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Load the run named in the envelope">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="415" y="211" as="sourcePoint" />
+            <mxPoint x="675" y="211" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm4" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endSize=9;dashed=1;rounded=0;fontSize=13;fontColor=#595959;" value="The run, and any attempt still open">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="675" y="239" as="sourcePoint" />
+            <mxPoint x="415" y="239" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ws5" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=6;verticalAlign=middle;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="&lt;b&gt;Refuse&lt;/b&gt; a finished run, or one already claimed">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="473" y="248" />
+              <mxPoint x="473" y="274" />
+            </Array>
+            <mxPoint x="422" y="248" as="sourcePoint" />
+            <mxPoint x="422" y="274" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm6" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Save the attempt as &lt;b&gt;claimed&lt;/b&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="415" y="299" as="sourcePoint" />
+            <mxPoint x="675" y="299" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm7" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Mark the run running, and the attempt &lt;b&gt;started&lt;/b&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="415" y="327" as="sourcePoint" />
+            <mxPoint x="675" y="327" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ws8" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=6;verticalAlign=middle;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Start saying it is alive, every few seconds">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="473" y="336" />
+              <mxPoint x="473" y="362" />
+            </Array>
+            <mxPoint x="422" y="336" as="sourcePoint" />
+            <mxPoint x="422" y="362" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm9" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="&lt;b&gt;Run the handler&lt;/b&gt; for this job type">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="415" y="384" as="sourcePoint" />
+            <mxPoint x="935" y="384" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm10" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endSize=9;dashed=1;rounded=0;fontSize=13;fontColor=#595959;" value="Outcome, output and log lines">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="935" y="412" as="sourcePoint" />
+            <mxPoint x="415" y="412" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ws11" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=6;verticalAlign=middle;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Stop saying it is alive">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="473" y="424" />
+              <mxPoint x="473" y="450" />
+            </Array>
+            <mxPoint x="422" y="424" as="sourcePoint" />
+            <mxPoint x="422" y="450" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wd12" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;strokeColor=#b3b3b3;fontSize=12;fontColor=#777777;verticalAlign=bottom;align=left;labelPosition=left;spacingLeft=0;" value="WHATEVER THE OUTCOME">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="60" y="461" as="sourcePoint" />
+            <mxPoint x="1290" y="461" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm13" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" target="wll4" value="&lt;b&gt;Scan&lt;/b&gt; the log lines, then the result or the error">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="415" y="489" as="sourcePoint" />
+            <mxPoint x="1195" y="489" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm14" edge="1" parent="1" source="wll4" style="html=1;verticalAlign=bottom;endArrow=open;endSize=9;dashed=1;rounded=0;fontSize=13;fontColor=#595959;entryX=0.857;entryY=0.775;entryDx=0;entryDy=0;entryPerimeter=0;" target="wb0" value="Safe text, and findings">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1186.5" y="512" as="sourcePoint" />
+            <mxPoint x="407" y="512" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm15" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Save what the job produced, and the findings">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="415" y="540" as="sourcePoint" />
+            <mxPoint x="675" y="540" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm16" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="&lt;b&gt;Completed&lt;/b&gt;, &lt;b&gt;failed&lt;/b&gt;, or a retry saved as a new run">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="415" y="568" as="sourcePoint" />
+            <mxPoint x="675" y="568" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wm17" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="&lt;b&gt;Acknowledge&lt;/b&gt;, then remove the message">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="415" y="596" as="sourcePoint" />
+            <mxPoint x="155" y="596" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wn1" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;fontSize=13;align=left;spacingLeft=10;verticalAlign=middle;fillColor=#ffffff;strokeColor=#999999;" value="A handler that panics fails &lt;b&gt;only its own job&lt;/b&gt;. The worker catches it, marks that run failed, and carries on." vertex="1">
+          <mxGeometry height="62" width="348" x="123" y="617" as="geometry" />
+        </mxCell>
+        <mxCell id="wn2" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;fontSize=13;align=left;spacingLeft=10;verticalAlign=middle;fillColor=#ffffff;strokeColor=#999999;" value="The raw output is never stored. If the scan cannot be trusted the text is withheld, and the findings are still saved." vertex="1">
+          <mxGeometry height="62" width="601" x="645" y="617" as="geometry" />
+        </mxCell>
+        <mxCell id="gCFgOEvFztp1Rb0B7Frh-1" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value=" " vertex="1">
+          <mxGeometry height="30" width="60" x="52" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="gCFgOEvFztp1Rb0B7Frh-2" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value=" " vertex="1">
+          <mxGeometry height="30" width="60" x="1190" y="657" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Reclaimer" id="78E79MTXWgbubugdxdkT">
+    <mxGraphModel grid="0" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1350" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="rll0" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;Reclaimer&lt;/b&gt;" vertex="1">
+          <mxGeometry height="540" width="200" x="90" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="rll1" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;Queue&lt;/b&gt;" vertex="1">
+          <mxGeometry height="540" width="200" x="410" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="rll2" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;Database&lt;/b&gt;" vertex="1">
+          <mxGeometry height="540" width="200" x="657" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="rll3" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;The normal worker path&lt;/b&gt;" vertex="1">
+          <mxGeometry height="540" width="200" x="871" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="rb0" parent="1" style="html=1;points=[];perimeter=orthogonalPerimeter;fillColor=#ffffff;strokeColor=#595959;" value="" vertex="1">
+          <mxGeometry height="492" width="14" x="183" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="rm0" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" target="rll2" value="Register itself, and keep sending heartbeats">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="190" y="117" as="sourcePoint" />
+            <mxPoint x="830" y="117" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rm1" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Anything held unacknowledged past the limit?">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="190" y="146" as="sourcePoint" />
+            <mxPoint x="510" y="146" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rm2" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endSize=9;dashed=1;rounded=0;fontSize=13;fontColor=#595959;" value="Those deliveries, now held by me">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="510" y="176" as="sourcePoint" />
+            <mxPoint x="190" y="176" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rs3" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=6;verticalAlign=middle;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Read the message back into a &lt;b&gt;delivery envelope&lt;/b&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="250" y="193" />
+              <mxPoint x="250" y="221" />
+            </Array>
+            <mxPoint x="197" y="193" as="sourcePoint" />
+            <mxPoint x="197" y="221" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rm4" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" target="rll2" value="Load that run and its unfinished attempts">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="190" y="238" as="sourcePoint" />
+            <mxPoint x="830" y="238" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rm5" edge="1" parent="1" source="rll2" style="html=1;verticalAlign=bottom;endArrow=open;endSize=9;dashed=1;rounded=0;fontSize=13;fontColor=#595959;" value="Attempts still sitting at claimed or started">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="830" y="270" as="sourcePoint" />
+            <mxPoint x="190" y="270" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rm6" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" target="rll2" value="Each owner&#39;s last heartbeat, and when that worker started">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="190" y="302" as="sourcePoint" />
+            <mxPoint x="830" y="302" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rm7" edge="1" parent="1" source="rll2" style="html=1;verticalAlign=bottom;endArrow=open;endSize=9;dashed=1;rounded=0;fontSize=13;fontColor=#595959;" value="The evidence">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="830" y="334" as="sourcePoint" />
+            <mxPoint x="190" y="334" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rs8" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=6;verticalAlign=middle;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="&lt;b&gt;Decide&lt;/b&gt;: wait, do nothing, or abandon">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="250" y="356" />
+              <mxPoint x="250" y="384" />
+            </Array>
+            <mxPoint x="197" y="356" as="sourcePoint" />
+            <mxPoint x="197" y="384" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rd9" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;strokeColor=#b3b3b3;fontSize=12;fontColor=#777777;verticalAlign=bottom;align=left;labelPosition=left;spacingLeft=0;" value="ONLY IF EVERY OWNER IS GONE">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="84" y="402" as="sourcePoint" />
+            <mxPoint x="1076" y="402" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rm10" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" target="rll2" value="Close those attempts as &lt;b&gt;abandoned&lt;/b&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="190" y="430" as="sourcePoint" />
+            <mxPoint x="830" y="430" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rm11" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" target="rll3" value="Run it, exactly as a worker would">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="190" y="462" as="sourcePoint" />
+            <mxPoint x="1150" y="462" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rm12" edge="1" parent="1" source="rll3" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Acknowledge, then remove the message">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1150" y="494" as="sourcePoint" />
+            <mxPoint x="510" y="494" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rn1" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;fontSize=13;align=left;spacingLeft=10;verticalAlign=middle;fillColor=#ffffff;strokeColor=#999999;" value="&lt;b&gt;Any owner still alive&lt;/b&gt; → wait, take nothing.&lt;br&gt;&lt;b&gt;Run already finished, or nothing claimed&lt;/b&gt; → nothing to do." vertex="1">
+          <mxGeometry height="66" width="503" x="90" y="538" as="geometry" />
+        </mxCell>
+        <mxCell id="rn2" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;fontSize=13;align=left;spacingLeft=10;verticalAlign=middle;fillColor=#ffffff;strokeColor=#999999;" value="The failure direction is chosen: &lt;b&gt;a late recovery, never a double run.&lt;/b&gt;" vertex="1">
+          <mxGeometry height="66" width="431" x="640" y="538" as="geometry" />
+        </mxCell>
+        <mxCell id="pP1jFV_5Af-7Z--1bHHu-1" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value=" " vertex="1">
+          <mxGeometry height="30" width="60" x="82" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="pP1jFV_5Af-7Z--1bHHu-2" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="&amp;nbsp;" vertex="1">
+          <mxGeometry height="30" width="60" x="1018" y="582" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="CBCh--N59ou8CUone4Y7" name="PIIEngine">
+    <mxGraphModel dx="1372" dy="789" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="wW56lHiU4W774sPrBAN0-3" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;Caller (API or worker)&lt;/b&gt;" vertex="1">
+          <mxGeometry height="446" width="250" x="60" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-4" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;PII engine&lt;/b&gt;" vertex="1">
+          <mxGeometry height="446" width="250" x="380" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-5" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;Policy file&lt;/b&gt;" vertex="1">
+          <mxGeometry height="432" width="250" x="700" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-6" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=40;fontSize=15;fillColor=#f2f2f2;strokeColor=#595959;" value="&lt;b&gt;Database&lt;/b&gt;" vertex="1">
+          <mxGeometry height="432" width="250" x="1020" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-7" parent="1" style="html=1;points=[];perimeter=orthogonalPerimeter;fillColor=#ffffff;strokeColor=#595959;" value="" vertex="1">
+          <mxGeometry height="384" width="14" x="498" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-8" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;strokeColor=#b3b3b3;fontSize=12;fontColor=#777777;verticalAlign=bottom;align=left;labelPosition=left;spacingLeft=0;" value="ONCE, WHEN IT STARTS">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="60" y="113" as="sourcePoint" />
+            <mxPoint x="1290" y="113" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-9" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Load the rules">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="505" y="136" as="sourcePoint" />
+            <mxPoint x="825" y="136" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-10" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endSize=9;dashed=1;rounded=0;fontSize=13;fontColor=#595959;" value="What to look for, what wins, what to do">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="825" y="160" as="sourcePoint" />
+            <mxPoint x="505" y="160" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-11" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=6;verticalAlign=middle;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="&lt;b&gt;Refuse to start&lt;/b&gt; if the file was altered, names something unknown, or has two rules claiming the same priority">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="563" y="179" />
+              <mxPoint x="563" y="205" />
+            </Array>
+            <mxPoint x="512" y="179" as="sourcePoint" />
+            <mxPoint x="512" y="205" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-12" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;strokeColor=#b3b3b3;fontSize=12;fontColor=#777777;verticalAlign=bottom;align=left;labelPosition=left;spacingLeft=0;" value="EVERY SCAN">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="60" y="219" as="sourcePoint" />
+            <mxPoint x="1290" y="219" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-13" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Scan this data">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="185" y="246" as="sourcePoint" />
+            <mxPoint x="505" y="246" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-14" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=6;verticalAlign=middle;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Walk every value: match by pattern, by field name, against a list of known words">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="563" y="268" />
+              <mxPoint x="563" y="294" />
+            </Array>
+            <mxPoint x="512" y="268" as="sourcePoint" />
+            <mxPoint x="512" y="294" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-15" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=6;verticalAlign=middle;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Two matches can overlap, so &lt;b&gt;priority settles&lt;/b&gt; which one applies">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="563" y="304" />
+              <mxPoint x="563" y="330" />
+            </Array>
+            <mxPoint x="512" y="304" as="sourcePoint" />
+            <mxPoint x="512" y="330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-16" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=6;verticalAlign=middle;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Apply its action: &lt;b&gt;observe, redact, mask, block or ignore&lt;/b&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="563" y="340" />
+              <mxPoint x="563" y="366" />
+            </Array>
+            <mxPoint x="512" y="340" as="sourcePoint" />
+            <mxPoint x="512" y="366" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-17" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Save what was found: the kind, where it sat, a fingerprint, and which rules decided">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="505" y="386" as="sourcePoint" />
+            <mxPoint x="1145" y="386" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-18" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=13;" value="Save the original, encrypted, &lt;b&gt;only if the rules say to keep it&lt;/b&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="505" y="411" as="sourcePoint" />
+            <mxPoint x="1145" y="411" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-19" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endSize=9;dashed=1;rounded=0;fontSize=13;fontColor=#595959;" value="The safe version, and whether the job is blocked">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="505" y="437" as="sourcePoint" />
+            <mxPoint x="185" y="437" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-20" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;fontSize=13;align=left;spacingLeft=10;verticalAlign=middle;fillColor=#ffffff;strokeColor=#999999;" value="The value itself is &lt;b&gt;never&lt;/b&gt; saved as it was. A fingerprint shows two values are the same without showing either one." vertex="1">
+          <mxGeometry height="66" width="600" x="60" y="451" as="geometry" />
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-21" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;fontSize=13;align=left;spacingLeft=10;verticalAlign=middle;fillColor=#ffffff;strokeColor=#999999;" value="A blocked job is &lt;b&gt;saved as blocked and never runs&lt;/b&gt;. The caller is told, and nothing reaches the queue." vertex="1">
+          <mxGeometry height="66" width="580" x="690" y="448" as="geometry" />
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-24" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value=" " vertex="1">
+          <mxGeometry height="30" width="60" x="50" y="42" as="geometry" />
+        </mxCell>
+        <mxCell id="wW56lHiU4W774sPrBAN0-25" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value=" " vertex="1">
+          <mxGeometry height="30" width="60" x="1218" y="491" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
