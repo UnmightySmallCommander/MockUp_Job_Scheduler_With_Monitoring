@@ -56,16 +56,3 @@ The work moved from *adapting the timeout* to *attributing the silence*.
 The two large diffs are the execution and recovery paths. Everything else is a
 hook. The design rule throughout was that the baseline must still run correctly
 with the study disabled, so each change is additive and reversible.
-
----
-
-## Reading order
-
-For someone seeing this for the first time:
-
-1. `02-research/README.md` — what the system is
-2. `internal/worker/suspicion.go` — the mechanism, heavily commented
-3. `diffs/internal_worker_recovery.go.diff` — where it attaches to the baseline
-4. `02-research/results/19-scorecheck.txt` — a single run's output end to end
-   (or `results/results15to18/18-scorecheck.txt` for the clock-skew run)
-5. `02-research/WORKLOG.txt` — why each decision was taken, in order
