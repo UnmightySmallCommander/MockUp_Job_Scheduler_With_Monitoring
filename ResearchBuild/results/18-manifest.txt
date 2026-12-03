@@ -1,0 +1,11 @@
+﻿run       : 18
+name      : clock skew, every indicator alive
+load      : rate 8/min, duration 12m, seed 818
+fault     : none
+target    : w2
+tables    : n/a
+sleep     : n/a
+window    : +0s for 0s
+cooldown  : 5 min
+expected  : heartbeat row written on time but reads as stale. All four indicators at full confidence.
+finished  : 2026-11-25T14:31:29.5609934Z

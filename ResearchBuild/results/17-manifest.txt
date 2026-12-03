@@ -1,0 +1,11 @@
+﻿run       : 17
+name      : processor starvation, the S1 test
+load      : rate 8/min, duration 12m, seed 817
+fault     : cpu-burn
+target    : 
+tables    : n/a
+sleep     : n/a
+window    : +120s for 240s
+cooldown  : 5 min
+expected  : everything the workers do slows, S1 included. The only fault that threatens S1.
+finished  : 2026-11-25T15:55:03.8142655Z

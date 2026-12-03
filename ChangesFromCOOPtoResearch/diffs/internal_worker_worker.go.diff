@@ -1,0 +1,113 @@
+--- 01-coop-production/internal/worker/worker.go
++++ 02-research/internal/worker/worker.go
+@@ -17,6 +17,7 @@
+ 	"github.com/oklog/ulid/v2"
+ 
+ 	"log/slog"
++	"sync"
+ 	"sync/atomic"
+ 
+ 	"github.com/redis/go-redis/v9"
+@@ -391,7 +392,38 @@
+ 
+ 	workerStruct := CreateWorker(ctx, worker_id)
+ 	workerInstId := workerStruct.InstanceId
+-	defer MarkStopped(workerInstId)           // RFC-010 §9: returning from here means shutdown was signalled, not that the process crashed
++
++	// ADAPTIVE-RECOVERY STUDY, 2026-11-05. Two changes to the claim loop, both
++	// confined to this function.
++	//
++	// 1. Handlers are dispatched to goroutines instead of being run inline.
++	//    Run inline, as they were, the handler blocked the loop for the whole
++	//    job, so the concurrency counter was back to zero by the time the gate
++	//    was next evaluated and the gate could never fire. MAX_CONCURRENCY was
++	//    unreachable config: the worker ran one task at a time whatever it was
++	//    set to, and running_attempts was only ever 0 or 1.
++	//
++	// 2. Admission is a semaphore taken before the read, not a counter checked
++	//    before it. The counter is incremented deep inside ProcessTask, four or
++	//    five database round trips after dispatch, and ReadStreams returns
++	//    immediately while messages are queued — so a counter check let the loop
++	//    spin and dispatch repeatedly against a value that had not moved yet. A
++	//    first attempt at this over-claimed to 10 against a limit of 4.
++	//
++	// The counter is untouched and still reports running_attempts on the
++	// heartbeat. It is simply no longer what decides admission.
++	//
++	// One behaviour change: the limit is read ONCE here, so changing
++	// MAX_CONCURRENCY now needs a restart. It used to be re-read every pass.
++	slots := make(chan struct{}, maxConcurrency())
++
++	var inflight sync.WaitGroup
++
++	defer MarkStopped(workerInstId) // RFC-010 §9: returning from here means shutdown was signalled, not that the process crashed
++
++	// Defers run last-in-first-out, so registering this AFTER MarkStopped means
++	// it runs BEFORE it: finish the in-flight work, then record the stop.
++	defer inflight.Wait()
+ 	markDrainingOnShutdown(ctx, workerInstId) // RFC-010 §9: from the signal until the stop is recorded, it is draining, not missing
+ 	// RFC-004 §6: heartbeat starts immediately after worker identity is registered, before any message processing begins
+ 	go StartHeartbeat(ctx, worker_id, workerInstId)
+@@ -425,28 +457,54 @@
+ 		default:
+ 		}
+ 
+-		current, ok := GetWorkerCounter(worker_id)
+-		if !ok {
++		if _, ok := GetWorkerCounter(worker_id); !ok {
+ 			slog.Error("no counter registered for worker, refusing to claim work until this is resolved", "worker_id", worker_id)
+ 			if !sleepCtx(ctx, 999*time.Second) {
+ 				return
+ 			}
+ 			continue
+ 		}
+-		if current >= int64(maxConcurrency()) {
+-			if !sleepCtx(ctx, 5*time.Second) {
+-				return
+-			}
+-			continue
++
++		// Take a slot BEFORE reading, so a message is never claimed without
++		// somewhere to run it. This blocks when the worker is full, which is
++		// what replaces the old sleep-and-retry.
++		select {
++		case slots <- struct{}{}:
++		case <-ctx.Done():
++			return
+ 		}
+ 
+ 		Streams := ReadStreams(ctx, worker_id, queues, group)
++
++		dispatched := 0
+ 		if Streams != nil {
+ 			for _, s := range Streams {
+ 				for _, msg := range s.Messages {
+-					ProcessStream(ctx, worker_id, s.Stream, group, msg)
++					// ReadStreams asks for Count 1 per stream, so with one queue
++					// this loop runs once. With several queues it can return more
++					// than one message, and each extra one needs its own slot.
++					if dispatched > 0 {
++						select {
++						case slots <- struct{}{}:
++						case <-ctx.Done():
++							return
++						}
++					}
++					dispatched++
++
++					s, msg := s, msg
++					inflight.Add(1)
++					go func() {
++						defer inflight.Done()
++						defer func() { <-slots }()
++						ProcessStream(ctx, worker_id, s.Stream, group, msg)
++					}()
+ 				}
+ 			}
+ 		}
++
++		if dispatched == 0 {
++			<-slots // read returned nothing; hand the slot back
++		}
+ 	}
+ }

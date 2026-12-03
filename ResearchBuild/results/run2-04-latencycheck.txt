@@ -1,0 +1,38 @@
+﻿SET
+== 1. every recovery, both latencies side by side ==
+           job_id           | original_worker | original_final_status |          recovery_at          | recovery_latency_s | detection_latency_s 
+----------------------------+-----------------+-----------------------+-------------------------------+--------------------+---------------------
+ 01M6V6WBSTYEKKCFJF9G4WGYYT | w2              | Abandoned             | 2026-11-07 14:36:07.222814+00 |              129.7 |                69.6
+(1 row)
+
+
+== 2. the distribution ==
+   detection_latency should sit at or above 30s and is governed by the
+   freshness window. recovery_latency should sit at or above 120s and is
+   governed by the message idle threshold plus the 15s poll. If the
+   second is not roughly 120-135s plus the job duration, something other
+   than GATE 1 is deciding when recovery happens.
+ recoveries | rec_min | rec_p50 | rec_p90 | rec_max | det_min | det_p50 | det_max 
+------------+---------+---------+---------+---------+---------+---------+---------
+          1 |   129.7 |   129.7 |   129.7 |   129.7 |    69.6 |    69.6 |    69.6
+(1 row)
+
+
+== 3. how much of the recovery latency is NOT the fixed thresholds? ==
+   residual = recovery_latency - 120s idle - up to 15s poll. A large
+   positive residual means the job was still running and had not yet
+   aged the message, so the delay is the WORKLOAD, not the policy.
+           job_id           | recovery_latency_s | over_the_120s 
+----------------------------+--------------------+---------------
+ 01M6V6WBSTYEKKCFJF9G4WGYYT |              129.7 |           9.7
+(1 row)
+
+
+== 4. deferrals, if an arm is running ==
+   the method only ever delays a recovery, so its cost is visible here:
+   how long after the baseline would have acted did recovery happen, or
+   did the worker finish on its own and make recovery unnecessary?
+ job_id | first_deferral | deferrals | recovery_at | outcome | delay_added_s 
+--------+----------------+-----------+-------------+---------+---------------
+(0 rows)
+

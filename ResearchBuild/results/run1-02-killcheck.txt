@@ -1,0 +1,92 @@
+﻿SET
+== 0. the kill: last heartbeat of a worker that never shut down cleanly ==
+DROP TABLE
+SELECT 1
+   one row per worker that stopped heartbeating and was still being
+   sampled afterwards. A cleanly shut down worker has stopped_at set and
+   does not appear. Empty here means nothing was killed.
+ worker_id |           killed_at           | observed_for_seconds | sweeps_after_kill 
+-----------+-------------------------------+----------------------+-------------------
+ w3        | 2026-11-07 13:58:58.146332+00 |                 1173 |                79
+(1 row)
+
+
+== 1. TIME TO DARK, per signal, per killed worker ==
+   seconds from the last heartbeat to the first sweep where each signal
+   stopped claiming life. NULL means it never went dark, which for S1
+   would be a fatal result.
+ worker_id | s1_dark_after_s | s2_dark_after_s | a1_dark_after_s | all_dark_after_s 
+-----------+-----------------+-----------------+-----------------+------------------
+ w3        |            17.1 |            17.1 |            17.1 |             17.1
+(1 row)
+
+
+== 2. every sweep after the kill, for the killed worker ==
+   read down the columns: all three should turn f and stay f.
+          observed_at          | sec_after_kill | heartbeat_age_ms | consumer_idle_ms | s1_alive | acked_since_last | s2_alive | last_completion_age_ms | a1_alive | pending_count | running_attempts | fleet_size | fleet_silent_count 
+-------------------------------+----------------+------------------+------------------+----------+------------------+----------+------------------------+----------+---------------+------------------+------------+--------------------
+ 2026-11-07 13:58:00.23211+00  |            -58 |             2102 |             4842 | t        |                0 | f        |                  16844 | f        |             2 |                2 |          3 |                  1
+ 2026-11-07 13:58:15.236572+00 |            -43 |             7104 |             4712 | t        |                0 | f        |                  31849 | f        |             2 |                2 |          3 |                  1
+ 2026-11-07 13:58:30.239685+00 |            -28 |             2104 |             4764 | t        |                0 | f        |                   7769 | t        |             2 |                2 |          3 |                  1
+ 2026-11-07 13:58:45.246608+00 |            -13 |             7107 |             4718 | t        |                1 | t        |                   8899 | t        |             2 |                2 |          3 |                  1
+ 2026-11-07 13:59:00.25158+00  |              2 |             2105 |             4663 | t        |                1 | t        |                   3738 | t        |             1 |                1 |          3 |                  1
+ 2026-11-07 13:59:15.257071+00 |             17 |            17110 |            14651 | f        |                0 | f        |                  18743 | f        |             1 |                1 |          3 |                  1
+ 2026-11-07 13:59:30.260394+00 |             32 |            32114 |            29654 | f        |                0 | f        |                  33747 | f        |             1 |                1 |          3 |                  2
+ 2026-11-07 13:59:45.265698+00 |             47 |            47119 |            44662 | f        |                0 | f        |                  48752 | f        |             1 |                1 |          3 |                  2
+ 2026-11-07 14:00:00.273219+00 |             62 |            62126 |            59667 | f        |                0 | f        |                  63759 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:00:15.277872+00 |             77 |            77131 |            74672 | f        |                0 | f        |                  78764 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:00:30.280691+00 |             92 |            92134 |            89675 | f        |                0 | f        |                  93767 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:00:45.287693+00 |            107 |           107141 |           104682 | f        |                0 | f        |                 108774 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:01:00.292123+00 |            122 |           122145 |           119686 | f        |                0 | f        |                 123778 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:01:15.297011+00 |            137 |           137150 |           134691 | f        |                0 | f        |                 138783 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:01:30.30151+00  |            152 |           152155 |           149697 | f        |                0 | f        |                 153788 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:01:45.308052+00 |            167 |           167161 |           164703 | f        |                0 | f        |                 168794 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:02:00.313741+00 |            182 |           182167 |           179708 | f        |                0 | f        |                 183800 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:02:15.318945+00 |            197 |           197172 |           194713 | f        |                0 | f        |                 198805 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:02:30.322614+00 |            212 |           212176 |           209716 | f        |                0 | f        |                 213809 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:02:45.327474+00 |            227 |           227181 |           224722 | f        |                0 | f        |                 228814 | f        |             0 |                1 |          3 |                  2
+ 2026-11-07 14:03:00.331856+00 |            242 |           242185 |           239725 | f        |                0 | f        |                 243818 | f        |             0 |                1 |          3 |                  1
+ 2026-11-07 14:03:15.336058+00 |            257 |           257189 |           254730 | f        |                0 | f        |                 258822 | f        |             0 |                1 |          3 |                  1
+ 2026-11-07 14:03:30.339218+00 |            272 |           272192 |           269733 | f        |                0 | f        |                 273825 | f        |             0 |                1 |          3 |                  1
+ 2026-11-07 14:03:45.34451+00  |            287 |           287198 |           284740 | f        |                0 | f        |                 288831 | f        |             0 |                1 |          3 |                  1
+(24 rows)
+
+
+== 3. SPECIFICITY CHECK: any claim of life after the kill? ==
+   a false ack here means the reclaimer acked a reclaimed message and it
+   was credited to the dead worker -- the exact bug fix [03] prevents.
+   acked_ambiguous is where those should land instead.
+ worker_id | sweeps_after | s1_claimed_life | s2_claimed_life | clean_acks_after_death | ambiguous_after_death | reassigned_away 
+-----------+--------------+-----------------+-----------------+------------------------+-----------------------+-----------------
+ w3        |           78 |               0 |               0 |                      0 |                     0 |               1
+(1 row)
+
+
+== 4. was the recovery CORRECT? ==
+   every job whose first attempt belonged to a killed worker. A second
+   attempt here is a correct recovery, and the first attempt should NOT
+   have succeeded afterwards. If it did, the kill did not take.
+           job_id           |    worker_id    |  status   |          started_at           |          finished_at          | attempt_no 
+----------------------------+-----------------+-----------+-------------------------------+-------------------------------+------------
+ 01M6V4Q44W64WK8E2CM88DSCMH | w3              | Succeeded | 2026-11-07 13:56:15.200216+00 | 2026-11-07 13:56:27.243684+00 |          1
+ 01M6V4QJT12K85WCJV0P7YPSX9 | w3              | Succeeded | 2026-11-07 13:56:25.21336+00  | 2026-11-07 13:56:30.257324+00 |          1
+ 01M6V4QWD4JZ201M9VG6K1EN8F | w3              | Succeeded | 2026-11-07 13:56:35.246586+00 | 2026-11-07 13:56:49.282154+00 |          1
+ 01M6V4RJNS46KM78JDFA1PN0EE | w3              | Succeeded | 2026-11-07 13:57:05.306085+00 | 2026-11-07 13:58:36.347436+00 |          1
+ 01M6V4S5HZ71BFSC4JG4AZN2YV | w3              | Succeeded | 2026-11-07 13:57:15.330686+00 | 2026-11-07 13:57:26.359696+00 |          1
+ 01M6V4S63JHE2R0JWPHC20XVZV | w3              | Succeeded | 2026-11-07 13:57:25.342616+00 | 2026-11-07 13:57:38.381833+00 |          1
+ 01M6V4SPTPVN6HX827W40ZT056 | w3              | Succeeded | 2026-11-07 13:57:35.361421+00 | 2026-11-07 13:57:43.38743+00  |          1
+ 01M6V4TCWFCKBR6HZ73Y6ETDKY | w3              | Abandoned | 2026-11-07 13:57:55.399762+00 | 2026-11-07 14:00:00.144041+00 |          1
+ 01M6V4TCWFCKBR6HZ73Y6ETDKY | Consumer_Backup | Succeeded | 2026-11-07 14:00:00.163894+00 | 2026-11-07 14:02:09.191498+00 |          2
+ 01M6V4TZ0YFT1742AJ4QB1WTRH | w3              | Succeeded | 2026-11-07 13:58:15.441767+00 | 2026-11-07 13:58:22.469888+00 |          1
+ 01M6V4VKD5DZ9Y368WH7DS0B7H | w3              | Succeeded | 2026-11-07 13:58:35.459075+00 | 2026-11-07 13:58:50.487275+00 |          1
+ 01M6V4VRFNQWA4ZM125E5G3G39 | w3              | Succeeded | 2026-11-07 13:58:45.485087+00 | 2026-11-07 13:58:56.513323+00 |          1
+(12 rows)
+
+
+== 5. the controls over the same period ==
+ worker_id | sweeps | hb_age_max | s1_alive | s2_alive 
+-----------+--------+------------+----------+----------
+ w1        |     79 |       6771 |       78 |       32
+ w2        |     79 |     367545 |       78 |       31
+(2 rows)
+

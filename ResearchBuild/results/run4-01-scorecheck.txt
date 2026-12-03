@@ -1,0 +1,81 @@
+﻿SET
+== 0. VALIDITY: is there anything to analyse? ==
+   scorer_version must be the recording rule, and the components must
+   not be uniformly zero. All zero means the scorer never ran.
+ scorer_version | samples | s1_fired | s2_fired | a1_fired | a2_fired | veto_fired | max_sum_seen 
+----------------+---------+----------+----------+----------+----------+------------+--------------
+ record-v1      |     171 |      156 |       92 |      113 |      102 |          0 |        4.000
+(1 row)
+
+
+== 1. per-signal confidence, over every sample ==
+ signal | full_strength | decaying | silent | mean  
+--------+---------------+----------+--------+-------
+ S1     |           147 |        9 |     15 | 0.898
+ S2     |            50 |       42 |     79 | 0.483
+ A1     |            67 |       46 |     58 | 0.571
+ A2     |            86 |       16 |     69 | 0.546
+(4 rows)
+
+
+== 2. the labelled set: stale-heartbeat samples, alive vs dead ==
+   these are the only samples a recovery decision could ever be taken
+   on, because GATE 2 vetoes everything else before the score is read.
+DROP TABLE
+SELECT 0
+ was_alive | samples | workers | mean_max | mean_sum 
+-----------+---------+---------+----------+----------
+(0 rows)
+
+
+   was_alive = true  -> deferring would have been CORRECT
+   was_alive = false -> deferring would have STRANDED a dead worker
+   Empty means no sample ever had a stale heartbeat: nothing to decide,
+   so run an injection or a termination before reading further.
+
+== 3. THE ANSWER: every combination at every threshold ==
+   correct_defer  = alive, and the rule would hold off          (good)
+   missed         = alive, and the rule would recover anyway    (a duplicate)
+   wrong_defer    = dead,  and the rule would hold off          (delayed recovery)
+   correct_act    = dead,  and the rule would recover           (good)
+ form | threshold | correct_defer | missed | wrong_defer | correct_act 
+------+-----------+---------------+--------+-------------+-------------
+(0 rows)
+
+
+   A threshold is usable where missed and wrong_defer are both small.
+   With max, thresholds above 1.0 can never fire. With sum they can,
+   which is the difference the two forms are being compared on.
+
+== 4. LEAVE-ONE-OUT: what does each signal contribute? ==
+   each row drops one signal and recomputes both forms. A signal whose
+   removal changes nothing is carrying nothing on this data.
+  arm  | alive_covered_max | alive_dark_max | alive_mean_sum | dead_mean_sum 
+-------+-------------------+----------------+----------------+---------------
+ full  |                 0 |              0 |                |              
+ no-S1 |                 0 |              0 |                |              
+ no-S2 |                 0 |              0 |                |              
+ no-A1 |                 0 |              0 |                |              
+ no-A2 |                 0 |              0 |                |              
+(5 rows)
+
+
+   alive_dark_max is the number that matters: live workers no signal
+   could see. It is zero for the full set in every run so far, and any
+   arm where it rises is the arm whose signal was doing the work.
+
+== 5. the all-dark rows, which should only ever be dead workers ==
+ was_alive | samples | workers | first | last 
+-----------+---------+---------+-------+------
+(0 rows)
+
+
+   was_alive = true here is the failure case for the whole method: a
+   worker that was alive and that no signal could see. Investigate any
+   such row individually before trusting a threshold.
+
+== 6. did the veto fire, and was it right? ==
+ veto_fired | was_alive | samples | mean_silent_ratio 
+------------+-----------+---------+-------------------
+(0 rows)
+

@@ -1,0 +1,44 @@
+﻿SET
+== 1. THE DISTRIBUTION: silent ratio over every sweep in this run ==
+   run this once per condition and compare the saved outputs. What
+   matters is whether the ratios from B and C overlap.
+ fleet_size | fleet_silent_count | silent_ratio | sweeps |          first_seen           |           last_seen           | s1_alive_sweeps | s2_alive_sweeps 
+------------+--------------------+--------------+--------+-------------------------------+-------------------------------+-----------------+-----------------
+          3 |                  0 |         0.00 |    150 | 2026-11-07 14:50:38.808717+00 | 2026-11-07 15:05:49.225741+00 |             149 |              36
+(1 row)
+
+
+== 2. the discriminator the ratio alone does not have ==
+   a dead worker is silent on the heartbeat AND dark on Redis. A worker
+   cut off by a database failure is silent on the heartbeat and ALIVE on
+   Redis. So the useful quantity is not how many are silent, it is how
+   many are silent WHILE STILL VISIBLE IN REDIS.
+   This is the number the veto should probably be built on instead.
+ observed_at | fleet_size | silent | silent_but_redis_alive | silent_and_redis_dark 
+-------------+------------+--------+------------------------+-----------------------
+(0 rows)
+
+
+== 3. per worker, for the sweeps where anyone was silent ==
+ observed_at | worker_id | heartbeat_age_ms | silent | consumer_seen | consumer_idle_ms | s1_alive | running_attempts | fleet_silent_count | fleet_size 
+-------------+-----------+------------------+--------+---------------+------------------+----------+------------------+--------------------+------------
+(0 rows)
+
+
+== 4. sanity: is the fleet big enough for any of this to mean anything? ==
+   fleet_size below 3 makes every ratio above degenerate. Note that a
+   SIGKILLed worker keeps counting toward fleet_size for ever, because
+   stopped_at is never set -- so after a kill the denominator is correct
+   but it includes a corpse, which is intended.
+ fleet_size | sweeps |             from_             |              to_              
+------------+--------+-------------------------------+-------------------------------
+          3 |     50 | 2026-11-07 14:50:38.808717+00 | 2026-11-07 15:05:49.225741+00
+(1 row)
+
+
+== 5. recoveries in this run, for pairing with the ratio above ==
+      event_type       | n |             first             |             last              
+-----------------------+---+-------------------------------+-------------------------------
+ task.recovery_started | 1 | 2026-11-07 14:56:49.066846+00 | 2026-11-07 14:56:49.066846+00
+(1 row)
+

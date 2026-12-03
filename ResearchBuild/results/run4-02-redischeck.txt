@@ -1,0 +1,107 @@
+﻿SET
+== 0. the window: sweeps where Redis could not be seen at all ==
+   consumer_seen false across every worker at once is the signature.
+   A single worker with consumer_seen false is something else entirely.
+DROP TABLE
+SELECT 1
+        redis_dark_from        |         redis_dark_to         | dark_sweeps | dark_seconds 
+-------------------------------+-------------------------------+-------------+--------------
+ 2026-11-07 15:23:00.553462+00 | 2026-11-07 15:25:30.823054+00 |           7 |        150.3
+(1 row)
+
+
+== 1. WHAT SURVIVED: signal availability through the outage ==
+   this is the result. A1 is the only column that should still be true,
+   and heartbeat_age should stay healthy because Postgres never went
+   down -- which is precisely the point: the heartbeat is FINE and two of
+   three signals are gone.
+          observed_at          |  phase   | worker_id | heartbeat_age_ms | consumer_seen | consumer_idle_ms | s1_alive | diff_valid | s2_alive | last_completion_age_ms | a1_alive 
+-------------------------------+----------+-----------+------------------+---------------+------------------+----------+------------+----------+------------------------+----------
+ 2026-11-07 15:22:15.537666+00 | 1 before | w1        |             8617 | t             |             4767 | t        | t          | f        |                    733 | t
+ 2026-11-07 15:22:15.537666+00 | 1 before | w2        |             2985 | t             |             4767 | t        | t          | t        |                  11775 | t
+ 2026-11-07 15:22:15.537666+00 | 1 before | w3        |             5225 | t             |             4767 | t        | t          | f        |                  20798 | f
+ 2026-11-07 15:22:30.543221+00 | 1 before | w1        |             3616 | t             |             4714 | t        | t          | t        |                   2716 | t
+ 2026-11-07 15:22:30.543221+00 | 1 before | w2        |             7987 | t             |             4714 | t        | t          | f        |                    675 | t
+ 2026-11-07 15:22:30.543221+00 | 1 before | w3        |              224 | t             |             2707 | t        | t          | t        |                   7719 | t
+ 2026-11-07 15:22:45.546869+00 | 1 before | w1        |             8616 | t             |             4698 | t        | t          | f        |                  17720 | f
+ 2026-11-07 15:22:45.546869+00 | 1 before | w2        |             2984 | t             |             4698 | t        | t          | f        |                  15679 | f
+ 2026-11-07 15:22:45.546869+00 | 1 before | w3        |             5223 | t             |             4697 | t        | t          | t        |                   2991 | t
+ 2026-11-07 15:23:00.553462+00 | 2 DURING | w1        |             3615 | f             |                  |          | f          | f        |                   7673 | t
+ 2026-11-07 15:23:00.553462+00 | 2 DURING | w2        |             7990 | f             |                  |          | f          | f        |                  30685 | f
+ 2026-11-07 15:23:00.553462+00 | 2 DURING | w3        |              225 | f             |                  |          | f          | f        |                   1656 | t
+ 2026-11-07 15:23:25.589464+00 | 2 DURING | w1        |             8644 | f             |                  |          | f          | f        |                  32709 | f
+ 2026-11-07 15:23:25.589464+00 | 2 DURING | w2        |             3017 | f             |                  |          | f          | f        |                   9713 | t
+ 2026-11-07 15:23:25.589464+00 | 2 DURING | w3        |             5253 | f             |                  |          | f          | f        |                  26692 | f
+ 2026-11-07 15:23:50.642389+00 | 2 DURING | w1        |             3687 | f             |                  |          | f          | f        |                  24777 | f
+ 2026-11-07 15:23:50.642389+00 | 2 DURING | w2        |             8062 | f             |                  |          | f          | f        |                  34766 | f
+ 2026-11-07 15:23:50.642389+00 | 2 DURING | w3        |              294 | f             |                  |          | f          | f        |                  51745 | f
+ 2026-11-07 15:24:15.704639+00 | 2 DURING | w1        |             8741 | f             |                  |          | f          | f        |                  49839 | f
+ 2026-11-07 15:24:15.704639+00 | 2 DURING | w2        |             3112 | f             |                  |          | f          | f        |                  59828 | f
+ 2026-11-07 15:24:15.704639+00 | 2 DURING | w3        |             5348 | f             |                  |          | f          | f        |                  76807 | f
+ 2026-11-07 15:24:40.728156+00 | 2 DURING | w1        |             3749 | f             |                  |          | f          | f        |                  74863 | f
+ 2026-11-07 15:24:40.728156+00 | 2 DURING | w2        |             8128 | f             |                  |          | f          | f        |                  84852 | f
+ 2026-11-07 15:24:40.728156+00 | 2 DURING | w3        |              360 | f             |                  |          | f          | f        |                   1967 | t
+ 2026-11-07 15:25:05.768628+00 | 2 DURING | w1        |             8782 | f             |                  |          | f          | f        |                  99903 | f
+ 2026-11-07 15:25:05.768628+00 | 2 DURING | w2        |             3158 | f             |                  |          | f          | f        |                 109892 | f
+ 2026-11-07 15:25:05.768628+00 | 2 DURING | w3        |             5395 | f             |                  |          | f          | f        |                  27008 | f
+ 2026-11-07 15:25:30.823054+00 | 2 DURING | w1        |             3824 | f             |                  |          | f          | f        |                 124958 | f
+ 2026-11-07 15:25:30.823054+00 | 2 DURING | w2        |             8204 | f             |                  |          | f          | f        |                 134947 | f
+ 2026-11-07 15:25:30.823054+00 | 2 DURING | w3        |              439 | f             |                  |          | f          | f        |                  52062 | f
+ 2026-11-07 15:25:55.867715+00 | 3 after  | w1        |             8860 | t             |             4910 | t        | f          | f        |                 150002 | f
+ 2026-11-07 15:25:55.867715+00 | 3 after  | w2        |             3239 | t             |             4947 | t        | f          | f        |                 159991 | f
+ 2026-11-07 15:25:55.867715+00 | 3 after  | w3        |             5480 | t             |             4877 | t        | f          | f        |                  77107 | f
+ 2026-11-07 15:26:10.890417+00 | 3 after  | w1        |             3874 | t             |             5568 | f        | t          | f        |                   5575 | t
+ 2026-11-07 15:26:10.890417+00 | 3 after  | w2        |             8257 | t             |             2521 | t        | t          | f        |                   2528 | t
+ 2026-11-07 15:26:10.890417+00 | 3 after  | w3        |              498 | t             |             4471 | t        | t          | f        |                   4478 | t
+ 2026-11-07 15:26:25.895212+00 | 3 after  | w1        |             8873 | t             |             2506 | t        | t          | t        |                   2514 | t
+ 2026-11-07 15:26:25.895212+00 | 3 after  | w2        |             3256 | t             |             4469 | t        | t          | t        |                   4476 | t
+ 2026-11-07 15:26:25.895212+00 | 3 after  | w3        |             5500 | t             |             1417 | t        | t          | t        |                   1424 | t
+(39 rows)
+
+
+== 2. summarised: how much coverage is left when Redis is gone ==
+   all_dark here is the number that matters. Every sweep in that column
+   is a worker the method cannot say anything about, while the BASELINE
+   can still see its heartbeat perfectly. If this is large, the honest
+   finding is that the method is less robust than the rule it replaces
+   under this particular failure, and the paper says so.
+  phase   | sweeps | redis_seen | s1_alive | s2_alive | a1_alive | heartbeat_fresh | all_dark 
+----------+--------+------------+----------+----------+----------+-----------------+----------
+ 1 before |     21 |         21 |       21 |       11 |       14 |              21 |        0
+ 2 DURING |     21 |          0 |        0 |        0 |        4 |              21 |        0
+ 3 after  |     21 |         21 |       19 |       14 |       17 |              21 |        0
+(3 rows)
+
+
+== 3. did anything get recovered, and was it right? ==
+    event_type     |          occurred_at          | job_id 
+-------------------+-------------------------------+--------
+ redis.unavailable | 2026-11-07 15:23:00.897585+00 | system
+ redis.unavailable | 2026-11-07 15:23:00.908339+00 | system
+ redis.unavailable | 2026-11-07 15:23:00.908339+00 | system
+ redis.unavailable | 2026-11-07 15:23:00.908339+00 | system
+ redis.unavailable | 2026-11-07 15:23:05.490742+00 | system
+ redis.unavailable | 2026-11-07 15:23:15.539096+00 | system
+ redis.unavailable | 2026-11-07 15:24:00.998932+00 | system
+ redis.unavailable | 2026-11-07 15:24:01.26289+00  | system
+ redis.unavailable | 2026-11-07 15:24:01.284003+00 | system
+ redis.unavailable | 2026-11-07 15:24:05.197802+00 | system
+ redis.unavailable | 2026-11-07 15:24:05.585807+00 | system
+ redis.unavailable | 2026-11-07 15:24:30.599194+00 | system
+ redis.unavailable | 2026-11-07 15:25:01.129842+00 | system
+ redis.unavailable | 2026-11-07 15:25:01.683824+00 | system
+ redis.unavailable | 2026-11-07 15:25:01.700647+00 | system
+ redis.unavailable | 2026-11-07 15:25:05.593159+00 | system
+ redis.unavailable | 2026-11-07 15:25:05.689987+00 | system
+ redis.unavailable | 2026-11-07 15:25:45.660936+00 | system
+(18 rows)
+
+
+== 4. message loss check: did the group survive the pause? ==
+   a paused Redis should lose nothing. Jobs stuck in Claimed/Started
+   long after the resume would mean the stream or group did not recover.
+  status   |  n  |             first             |             last              
+-----------+-----+-------------------------------+-------------------------------
+ Succeeded | 104 | 2026-11-07 15:19:50.487765+00 | 2026-11-07 15:29:57.144875+00
+(1 row)
+

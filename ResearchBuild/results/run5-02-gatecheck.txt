@@ -1,0 +1,79 @@
+﻿SET
+== 1. sample coverage: how much data, over what window, how many workers ==
+ samples | workers |         first_sample          |          last_sample          | minutes 
+---------+---------+-------------------------------+-------------------------------+---------
+     184 |       3 | 2026-11-07 16:03:27.718112+00 | 2026-11-07 16:18:43.009206+00 |    15.3
+(1 row)
+
+
+== 2. DOES IT VARY: spread of every signal, per worker ==
+   sd at or near zero means the signal is flat and the candidate is dead.
+ worker_id | n  | hb_avg | hb_sd | hb_max | idle_avg | idle_sd | idle_max | pend_avg | pend_max | pend_oldest_max | running_avg | running_max | unfinished_max 
+-----------+----+--------+-------+--------+----------+---------+----------+----------+----------+-----------------+-------------+-------------+----------------
+ w1        | 62 |   4044 |  2522 |   6573 |    12086 |   19973 |    94940 |     0.40 |        1 |           94941 |        0.47 |           1 |              1
+ w2        | 61 |   5709 |  2521 |   8265 |     5263 |    8401 |    44560 |     0.33 |        1 |           44561 |        0.36 |           1 |              1
+ w3        | 61 |   7169 |  2521 |   9734 |     4900 |    8096 |    41657 |     0.33 |        1 |           41657 |        0.34 |           1 |              1
+(3 rows)
+
+
+== 3. MAX_CONCURRENCY actually took effect? ==
+   running_max stuck at 1 means the claim loop is still serialising.
+ running_max | capacity_reported | unfinished_max 
+-------------+-------------------+----------------
+           1 |                 1 |              1
+(1 row)
+
+
+== 4. consumer idle while BUSY vs while IDLE ==
+   the whole question for S1: does a busy worker stay below the poll ceiling?
+ state |  n  | idle_avg | idle_sd | idle_min | idle_max 
+-------+-----+----------+---------+----------+----------
+ busy  |  65 |    18195 |   18805 |       17 |    94940
+ idle  | 119 |     1568 |    1504 |       17 |     5008
+(2 rows)
+
+
+== 5. does the pending count ever DROP between sweeps? ==
+   a drop is an ack, which is proof of life through Redis rather than a level.
+ worker_id | drops | rises | flat 
+-----------+-------+-------+------
+ w1        |     9 |     9 |   43
+ w2        |    12 |    11 |   37
+ w3        |     7 |     6 |   47
+(3 rows)
+
+
+== 6. time since last completion: distribution while the worker HAS work ==
+   used asymmetrically, so only the low end is evidence. Is there a low end?
+ n  |  p50  |  p90  |  p99   |  max   
+----+-------+-------+--------+--------
+ 62 | 24508 | 77945 | 107953 | 107953
+(1 row)
+
+
+== 7. heartbeat write failures: the thing that sets the floor ==
+   a gap near 20000 or 30000 is one or two writes that never landed.
+   zero rows here means writes never failed, and the 30s window is three
+   times a margin for something that does not happen.
+ worker_id | observed_at | heartbeat_age_ms 
+-----------+-------------+------------------
+(0 rows)
+
+
+== 8. fleet view: how often were several workers silent at once? ==
+   this is what the correlated-silence veto would have fired on.
+ fleet_size | fleet_silent_count | sweeps 
+------------+--------------------+--------
+          1 |                  0 |      1
+          3 |                  0 |     61
+(2 rows)
+
+
+== 9. declared vs observed: running_attempts is from the heartbeat and is stale ==
+   disagreement here is clock skew, not fault. If it is common, the
+   says-versus-does candidate is unusable in its naive form.
+ agree | disagree | pct_disagree 
+-------+----------+--------------
+   159 |       25 |         13.6
+(1 row)
+

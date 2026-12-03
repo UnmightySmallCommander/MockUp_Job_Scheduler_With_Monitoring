@@ -1,0 +1,11 @@
+﻿run       : 16
+name      : PostgreSQL side degradation, the A2 test
+load      : rate 8/min, duration 12m, seed 816
+fault     : pg-slow
+target    : w2
+tables    : worker_heartbeats, event_envelopes, attempts
+sleep     : 35s per insert
+window    : +120s for 300s
+cooldown  : 5 min
+expected  : heartbeat A1 A2 degrade together, only S1 S2 survive. Does A2 still carry anything?
+finished  : 2026-11-25T15:26:12.5679116Z

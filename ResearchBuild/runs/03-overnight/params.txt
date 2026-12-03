@@ -1,0 +1,1 @@
+﻿seed=10 rate=20/min duration=6h30m workers=3 MAX_CONCURRENCY=4

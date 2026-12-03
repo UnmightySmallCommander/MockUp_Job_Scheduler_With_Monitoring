@@ -1,0 +1,9 @@
+run            : 4 - Redis pause - the method's own worst case
+started        : 2026-11-07T22:35:01.3571350+07:00
+loadgen        : rate 10/min, duration 10m, seed 803
+action         : pause-redis
+injected       : 
+killed         : 
+cooldown       : 5 min
+worker pids    : w1=23884 w2=46556 w3=48340
+note           : Postgres stays up, so the whole window is recorded.

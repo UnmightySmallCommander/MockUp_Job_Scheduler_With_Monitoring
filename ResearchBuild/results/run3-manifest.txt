@@ -1,0 +1,9 @@
+run            : 3 - Postgres pause - resume stampede, veto's 1.00 point
+started        : 2026-11-07T22:05:50.4387630+07:00
+loadgen        : rate 10/min, duration 10m, seed 802
+action         : pause-postgres
+injected       : 
+killed         : 
+cooldown       : 5 min
+worker pids    : w1=9972 w2=53900 w3=15596
+note           : No samples exist during the pause; the JSONL mirror is the only record.

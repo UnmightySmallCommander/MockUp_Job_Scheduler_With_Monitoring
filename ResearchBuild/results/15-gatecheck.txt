@@ -1,0 +1,99 @@
+﻿SET
+== 1. sample coverage: how much data, over what window, how many workers ==
+ samples | workers |         first_sample          |          last_sample          | minutes 
+---------+---------+-------------------------------+-------------------------------+---------
+     210 |       3 | 2026-11-25 14:50:20.732899+00 | 2026-11-25 15:07:36.206549+00 |    17.3
+(1 row)
+
+
+== 2. DOES IT VARY: spread of every signal, per worker ==
+   sd at or near zero means the signal is flat and the candidate is dead.
+ worker_id | n  | hb_avg | hb_sd | hb_max | idle_avg | idle_sd | idle_max | pend_avg | pend_max | pend_oldest_max | running_avg | running_max | unfinished_max 
+-----------+----+--------+-------+--------+----------+---------+----------+----------+----------+-----------------+-------------+-------------+----------------
+ w1        | 70 |   3444 |  2757 |  11547 |     4880 |    6286 |    44763 |     0.93 |        4 |          119969 |        1.09 |           4 |              4
+ w2        | 70 |  16036 | 21968 |  65332 |     3380 |    1299 |     4988 |     0.70 |        3 |          109486 |        0.76 |           3 |              3
+ w3        | 70 |   4295 |  3042 |   8631 |     3908 |     867 |     5014 |     0.71 |        3 |           94247 |        0.83 |           3 |              3
+(3 rows)
+
+
+== 3. MAX_CONCURRENCY actually took effect? ==
+   running_max stuck at 1 means the claim loop is still serialising.
+ running_max | capacity_reported | unfinished_max 
+-------------+-------------------+----------------
+           4 |                 4 |              4
+(1 row)
+
+
+== 4. consumer idle while BUSY vs while IDLE ==
+   the whole question for S1: does a busy worker stay below the poll ceiling?
+ state |  n  | idle_avg | idle_sd | idle_min | idle_max 
+-------+-----+----------+---------+----------+----------
+ busy  |  99 |     4865 |    5255 |      410 |    44763
+ idle  | 111 |     3335 |    1159 |       16 |     4988
+(2 rows)
+
+
+== 5. does the pending count ever DROP between sweeps? ==
+   a drop is an ack, which is proof of life through Redis rather than a level.
+ worker_id | drops | rises | flat 
+-----------+-------+-------+------
+ w1        |    16 |    16 |   37
+ w2        |    11 |    10 |   48
+ w3        |    18 |    17 |   34
+(3 rows)
+
+
+== 6. time since last completion: distribution while the worker HAS work ==
+   used asymmetrically, so only the low end is evidence. Is there a low end?
+ n  |  p50  |  p90  |  p99  |  max  
+----+-------+-------+-------+-------
+ 94 | 15244 | 45342 | 75357 | 75357
+(1 row)
+
+
+== 7. heartbeat write failures: the thing that sets the floor ==
+   a gap near 20000 or 30000 is one or two writes that never landed.
+   zero rows here means writes never failed, and the 30s window is three
+   times a margin for something that does not happen.
+ worker_id |          observed_at          | heartbeat_age_ms 
+-----------+-------------------------------+------------------
+ w2        | 2026-11-25 14:53:50.833939+00 |            65332
+ w2        | 2026-11-25 14:54:35.864266+00 |            65325
+ w2        | 2026-11-25 14:55:20.883527+00 |            65310
+ w2        | 2026-11-25 14:56:05.904337+00 |            65291
+ w2        | 2026-11-25 14:56:50.923395+00 |            65270
+ w2        | 2026-11-25 14:57:35.942203+00 |            65239
+ w2        | 2026-11-25 14:53:35.82698+00  |            50325
+ w2        | 2026-11-25 14:54:20.847949+00 |            50309
+ w2        | 2026-11-25 14:55:05.876697+00 |            50303
+ w2        | 2026-11-25 14:55:50.898011+00 |            50285
+ w2        | 2026-11-25 14:56:35.917143+00 |            50264
+ w2        | 2026-11-25 14:57:20.936074+00 |            50233
+ w2        | 2026-11-25 14:53:20.820992+00 |            35319
+ w2        | 2026-11-25 14:54:05.841679+00 |            35302
+ w2        | 2026-11-25 14:54:50.870288+00 |            35297
+ w2        | 2026-11-25 14:55:35.891135+00 |            35278
+ w2        | 2026-11-25 14:56:20.910525+00 |            35257
+ w2        | 2026-11-25 14:57:05.930094+00 |            35227
+ w2        | 2026-11-25 14:57:50.948193+00 |            35211
+ w2        | 2026-11-25 14:53:05.814285+00 |            30316
+(20 rows)
+
+
+== 8. fleet view: how often were several workers silent at once? ==
+   this is what the correlated-silence veto would have fired on.
+ fleet_size | fleet_silent_count | sweeps 
+------------+--------------------+--------
+          3 |                  0 |     50
+          3 |                  1 |     20
+(2 rows)
+
+
+== 9. declared vs observed: running_attempts is from the heartbeat and is stale ==
+   disagreement here is clock skew, not fault. If it is common, the
+   says-versus-does candidate is unusable in its naive form.
+ agree | disagree | pct_disagree 
+-------+----------+--------------
+   172 |       38 |         18.1
+(1 row)
+

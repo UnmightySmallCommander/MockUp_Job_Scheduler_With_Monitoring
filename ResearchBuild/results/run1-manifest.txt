@@ -1,0 +1,9 @@
+run            : 1 - scoring run - injection then kill
+started        : 2026-11-07T21:18:43.5765231+07:00
+loadgen        : rate 8/min, duration 15m, seed 800
+action         : kill-one
+injected       : w2
+killed         : w3
+cooldown       : 5 min
+worker pids    : 
+note           : w2 is injected (AT=60 FOR=360). The kill waits for w2 to recover first.

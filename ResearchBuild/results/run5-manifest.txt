@@ -1,0 +1,9 @@
+run            : 5 - concurrency sweep - set MAX_CONCURRENCY yourself first
+started        : 2026-11-07T23:18:54.5975131+07:00
+loadgen        : rate 6/min, duration 10m, seed 804
+action         : none
+injected       : 
+killed         : 
+cooldown       : 5 min
+worker pids    : w1=53524 w2=54036 w3=53352
+note           : Run four times at MAX_CONCURRENCY 1, 2, 4, 8, wiping between.

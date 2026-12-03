@@ -1,0 +1,9 @@
+run            : 2 - two of three dead - the veto's 0.67 point
+started        : 2026-11-07T21:47:16.9655529+07:00
+loadgen        : rate 8/min, duration 10m, seed 801
+action         : kill-two
+injected       : 
+killed         : w2,w3
+cooldown       : 5 min
+worker pids    : w1=32972 w2=54140 w3=13512
+note           : No injection. Both kills fire together, 180s in.

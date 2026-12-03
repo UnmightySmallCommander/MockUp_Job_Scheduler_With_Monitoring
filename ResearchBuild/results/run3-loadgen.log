@@ -1,0 +1,6 @@
+seed=802 rate=10.0/min duration=10m0s hang-rate=0.000 manifest=loadgen-manifest.jsonl
+RECORD THE SEED. It is the only thing that makes this run repeatable.
+submitted 25 (latest 01M6V80HBH78H8D5HWMCC9MAE1, 7s across 3 steps)
+submitted 50 (latest 01M6V89G1N4JS108D91VN571GT, 9s across 5 steps)
+submitted 75 (latest 01M6V8D4CWGTYNCYKXXXVHGBNM, 7s across 5 steps)
+done: 77 tasks submitted, seed 802, manifest loadgen-manifest.jsonl

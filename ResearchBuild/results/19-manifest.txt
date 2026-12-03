@@ -1,0 +1,11 @@
+﻿run       : 19
+name      : saturation and a degraded write path together
+load      : rate 10/min, duration 12m, seed 819
+fault     : pg-slow
+target    : w2
+tables    : worker_heartbeats, event_envelopes, attempts
+sleep     : 35s per insert
+window    : +120s for 300s
+cooldown  : 5 min
+expected  : S1 blind because w2 holds no free slot, A2 dark because the write path is slow. Any sample with all four dark is the hole.
+finished  : 2026-11-25T16:19:12.6457261Z

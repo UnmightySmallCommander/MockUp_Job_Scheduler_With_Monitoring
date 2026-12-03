@@ -1,0 +1,1005 @@
+WORK LOG — adaptive worker failure detection
+Sessions 2026-11-04 15:27 through 2026-11-05 16:07 (Asia/Bangkok)
+
+Two formats, chosen per entry by what the entry records. Not a switch -- the log
+alternates between them for the rest of the project. See THE TWO FORMATS below.
+
+    decision, brainstorming, a call made         ->  TIMESTAMP format
+    experiment, measurement, a result            ->  WHRVA format
+
+[00] is a retrospective on the 11-04 direction change and belongs
+chronologically with entries 35-51.
+
+-------------------------------------------------------------------------------
+SETUP
+-------------------------------------------------------------------------------
+
+15:27:00   1 - You asked for a single zipped project carved out for the paper.
+               Closure of internal/worker came to 11 packages, 106 files.
+               alerting dropped out because only test files import it.
+
+16:01:00   2 - You asked for a main.go. One had already been written into the
+               carve-out as cmd/sandbox/main.go.
+
+16:06:00   3 - You supplied the real main.go, docker-compose.yml, .env and
+               policies/default.json. The carve-out was wrong: your main.go
+               imports 23 of the 24 packages, only jobstate falls out.
+
+16:23:00   4 - Rebuilt as a full-tree sandbox around your real main.go.
+               Deleted the hand-rolled -role flag: roles.Parse already does
+               process splitting (api / worker / scheduler / reclaimer / monitor).
+               Found WORKER_ID defaults to "Consumer-a", so several workers must
+               set it explicitly or they collide.
+
+19:00:00   5 - Dependency install commands. Module proxy was unreachable in the
+               build container, so go.mod ships unpinned; go mod tidy runs on
+               your machine.
+
+-------------------------------------------------------------------------------
+DETECTION SIGNALS QUERY
+-------------------------------------------------------------------------------
+
+19:05:00   6 - Postgres commands for inspecting and truncating models.Worker.
+
+19:13:00   7 - You asked for one query returning only detection-relevant columns
+               for live workers, instead of looping.
+
+19:14:00   8 - Your proposed filter (stopped_at IS NULL) was wrong on its own.
+               stopped_at is set only on graceful shutdown, so a SIGKILLed worker
+               leaves it NULL for ever and the loop accumulates every corpse.
+               Fixed: DISTINCT ON (worker_id) newest instance first, stopped_at
+               tested on the OUTER query.
+
+19:14:00   9 - Wrote internal/worker/detection_signals.go. One round trip:
+               newest instance per worker, newest heartbeat (joined on
+               instance_id), count of Claimed/Started attempts, newest finish.
+               Ages computed in Go so one clock judges every worker in a sweep.
+
+19:35:00  10 - Confirmed Redis consumer name == worker_id from source
+               (worker.go:443 -> 301). Closes a §12 open item without a live call.
+
+19:37:00  11 - XPendingExt without a Consumer filter returns the whole group with
+               per-entry Consumer/Idle. One call, bucket in Go. Per-worker calls
+               only after a "gone" verdict, to get IDs for XCLAIM.
+
+19:51:00  12 - Agreed to stay single-queue. Multi-queue adds a dimension
+               unrelated to worker/reclaimer detection.
+
+19:59:00  13 - Gap list against detection_signals.go: S1 needs the per-worker
+               typical interval and must include Failed (not Succeeded only);
+               S2 needs Redis; A1 needs a progress timestamp; A2 needs failure
+               counts over a window.
+
+-------------------------------------------------------------------------------
+A1 — ATTEMPTED, THEN REJECTED
+-------------------------------------------------------------------------------
+
+20:01:00  14 - You tried to think through and implement A1 (declared busy with
+               no progress).
+
+20:18:00  15 - You thought up a new runHandler that takes a plan of instructions
+               to mimic real-world processing, instead of 6 chunks of 5 seconds,
+               so that progress would be emitted by work completing rather than
+               by a timer. Built to serve A1.
+
+20:27:00  16 - Split job_handlers.go: the research handler moved to
+               adaptive_timeouts_handler.go. Added ParsePlan, Plan, Instruction,
+               and registered task type "adpative_timeouts_test".
+
+20:49:00  17 - Caught time.Duration(n) being nanoseconds, and time.Sleep ignoring
+               ctx, which would have blown the 40s shutdown budget on any plan
+               longer than that.
+
+21:06:00  18 - Established the heartbeat is one-sided: present means alive,
+               always; absent means dead OR alive with a broken DB path.
+               StartHeartbeat writes to Postgres and swallows the error.
+
+21:50:00  19 - Confirmed A1 is not implementable as a threshold input. The
+               heartbeat already answers liveness definitively, so A1 cannot
+               improve the gone-decision. It answers a different question —
+               is the work progressing — which belongs to the run-level stuck
+               detector (checkStuckTasks / RUN_STUCK at 60s), not the
+               worker-level failure detector.
+
+21:50:00  20 - Also corrected an earlier mistake of mine: the baseline does NOT
+               make an incorrect recovery on a hung handler. AttemptOwnerGone
+               returns false while the heartbeat is fresh, PlanRecovery returns
+               Wait, the message stays pending. GATE 2 already handles it.
+
+21:51:00  21 - Kept the new runHandler design anyway. It is handover next-step 1
+               regardless of A1: without seeded variable durations every job is
+               exactly 30s, completion intervals have zero variance, and S1 has
+               nothing to normalise against.
+
+-------------------------------------------------------------------------------
+BLACK BOX — CONCEPTUAL
+-------------------------------------------------------------------------------
+
+21:16:00  22 - Confirmed the adapted variable is the per-worker threshold that
+               "time since last heartbeat" is compared against. The heartbeat
+               emission stays fixed at 10s.
+
+21:34:00  23 - Decided the heartbeat must NOT be an input to the Black Box. It
+               is the measurement, not a signal; feeding it in would let the
+               measurement adjust its own bar.
+
+21:34:00  24 - Direction settled for the surviving signals: S1 above the
+               worker's own normal lowers the threshold, S2 growing lowers it,
+               A2 above the fleet lowers it.
+
+21:34:00  25 - Settled on a simple additive form, because the leave-one-out arms
+               are only interpretable if each indicator's contribution is
+               separable. Shape: baseline x (1 + weighted sum of normalised
+               deviations), clamped between a floor and a ceiling.
+
+21:34:00  26 - Floor can be justified from the existing measurement rather than
+               picked: sd=0.006 and max gap 10.36s over 7,617 intervals support
+               a floor of 2-3x the 10s emit interval.
+
+-------------------------------------------------------------------------------
+SCOPE DECISIONS — NOT BUILDING
+-------------------------------------------------------------------------------
+
+21:29:00  27 - Failsafe for "alive with a broken DB path": out of scope. Your
+               system currently fails open on purpose in two places
+               (StartHeartbeat swallows write errors; recovery.go assumes alive
+               when evidence cannot be read). §5.5 note only.
+
+21:55:00  28 - Recovery from a hung job: out of scope. Go cannot kill a
+               goroutine from outside, invokeHandler recovers panics but not
+               hangs, and ctx only cancels at process shutdown. At
+               MAX_CONCURRENCY=1 the worker is out of service until the process
+               restarts. §6 future work.
+
+-------------------------------------------------------------------------------
+FLAGGED FOR AUDIT
+-------------------------------------------------------------------------------
+
+21:29:00  29 - You flagged that §7's mistake oracle and the "worker alive but
+               with a dead database connection" blind spot were never discussed
+               and may have been added by a previous session without agreement.
+               The blind-spot statement is factually correct (verified from
+               source this session). The oracle is a measurement decision that
+               may not be yours. §7 needs auditing as a block.
+
+-------------------------------------------------------------------------------
+OPEN AT END OF SESSION
+-------------------------------------------------------------------------------
+
+           30 - Replace A1 or drop to five arms.
+           31 - detection_signals.go still needs the S1 fix, the typical-interval
+                baseline, A2's failure counts, and the Redis join for S2.
+           32 - adaptiveTimeoutsHandler: move the negative check into ParsePlan,
+                add the hang field.
+           33 - The adaptation rule itself is still unwritten. Blocked on the
+                gate check (next-step 4).
+
+-------------------------------------------------------------------------------
+LATE SESSION — ADDED AFTER THE FIRST WRITE-UP
+-------------------------------------------------------------------------------
+
+22:35:00  34 - Moved A1 to F tier. B tier is now the promotion pool rather than
+               a reserve list.
+
+22:48:00  35 - S1 deep dive. Its real target is degradation, not failure: a
+               worker alive and heartbeating whose throughput has collapsed.
+               Three confounds — idle workers (needs a precondition, not a
+               normaliser), the skewed workload raising its own noise floor, and
+               external slowness, which the fleet comparison handles.
+
+22:49:00  36 - Agreed SIGKILL is a negative control, not a wasted arm: it should
+               show no difference between arms, which is the claim that
+               adaptation does not harm the common case.
+
+22:51:00  37 - Decided degradation is a parameter set (onset, rate, ceiling,
+               hold, outcome, seed), not fixed scenarios. Same for injections.
+
+22:57:00  38 - Added the "why not just a fixed heartbeat timeout" objection to
+               the paper in four places: posed in §1, purpose of each condition
+               in §4.8, null result committed to in §5.4, answered in §6.
+
+23:05:00  39 - Found that the 30s freshness window is a budget of two
+               consecutive FAILED DATABASE WRITES, not a timing margin.
+               StartHeartbeat does not retry. The 7,617-gap measurement cannot
+               see this: it was taken on a healthy database, and occurred_at is
+               stamped at emission, so a slow write lands looking undisturbed
+               while the detector saw staleness at decision time.
+               Written into §4.2, §5.5 and §6 as a gap. Measuring failed-write
+               rate and write latency under load is now a prerequisite.
+
+-------------------------------------------------------------------------------
+LATE SESSION — THE DIRECTION CHANGED
+-------------------------------------------------------------------------------
+
+23:07:00  40 - Realised lowering the threshold eats the write-failure grace
+               margin, so the floor is (tolerated failures + 1) x emit interval,
+               not a jitter margin. Raised whether the heartbeat should live in
+               Redis instead of Postgres. Decided no: it changes the system
+               under measurement and deletes the finding.
+
+23:09:00  41 - Corrected a claim of mine. The 30s and 120s are in SERIES. In the
+               baseline the 30s is a veto, not a detection timer; detection
+               latency is owned by the 120s plus the 15s poll. The architecture
+               change promotes the 30s from veto to decision, which is why its
+               floor suddenly matters.
+
+23:18:00  42 - Crisis point. If 30s is already well chosen and 120s is
+               per-message, what is left to adapt? Answer: exactly one
+               per-worker timeout exists. Not a circus, but the signals chosen
+               did not connect to what constrains it.
+
+23:43:00  43 - Options laid out: keep adapting (A), report a negative result
+               (B), or invert the paper and lead with the architecture change.
+
+23:45:00  44 - GPT pushed back and was right on two points. Recovery latency
+               does NOT improve if the 120s is retained on the recovery path,
+               so my "3-4x" claim covered detection only. And worker-first
+               detection is standard practice (Kubernetes node controller, YARN,
+               Kafka coordinator), so it is not an insight those systems lack.
+
+23:50:00  45 - YOU asked whether duplicate execution is even possible. Checked
+               the code: it is, and abandoning the attempt is what disarms the
+               duplicate guard. prepareRecovery has no authority over the
+               worker's process. IdempotencyKey covers submission, not
+               execution. Incorrect recovery and duplicate execution turn out to
+               be the SAME event.
+
+23:55:00  46 - Named it: the fencing problem. Leases (Gray & Cheriton 1989),
+               Chubby, ZooKeeper, Kubernetes. Falcon's answer was to kill the
+               suspected node outright.
+
+00:13:00  47 - You proposed a new direction: per-worker suspicion score,
+               accrual-inspired, consulted by the recovery decision. I pushed
+               back that it was the previously-rejected Plan B.
+
+00:25:00  48 - You pushed back harder and were right. The art analogy: taking
+               technique from several artists and producing your own work is not
+               copying. I had been applying a novelty standard you rejected in
+               section 0 on day one. Conceded.
+
+00:32:00  49 - Established that both failure models are real. Yours (broker
+               queue, reclaim by message idle, no authority over consumers) is
+               SQS visibility timeout, Kafka consumer groups, Redis Streams,
+               RabbitMQ, Celery acks_late. Memishi's (framework owns executors
+               and can kill them) is YARN, Spark, Kubernetes Jobs. The industry
+               answer to your problem is "make consumers idempotent", which is
+               a workaround worth pushing on.
+
+00:41:00  50 - Checked whether a reader would call it inspired or copied.
+               Inspired, provided three things: cite phi accrual in section 4
+               and not only in the table, do not overstate the distance, and
+               either use the accrual mathematics or a different word.
+
+00:50:00  51 - Problem, question, why, and what-to-do written in one sentence
+               each. Direction settled.
+
+00:55:00  52 - Updated all four artifacts: paper, handover, worklog, diagram.
+               Diagram rebuilt as three panels: as-implemented, the duplicate
+               execution failure mode, and the proposed design with fencing.
+
+01:10:00  53 - Oracle resolved. Switched from heartbeat-after-reclaim to the
+               zero-row result on a conditional terminal write: direct, local,
+               and it does not depend on the superseded worker still being able
+               to write to the database, which is precisely the case the old
+               oracle missed. Residual blind spot after fencing (reclaim inside
+               the fence window, and non-cooperative hangs) written into 5.5 as
+               a stated gap, not being built.
+
+-------------------------------------------------------------------------------
+SIGNAL COLLECTION BUILT
+-------------------------------------------------------------------------------
+
+01:35:00  54 - Tier list rewritten for the new question. Criterion changed from
+               "predicts death" to "helps decide whether recovery is safe now",
+               which splits evidence into suspicion-raising and life-proving.
+               New top signal: Redis consumer activity, because it is
+               maintained outside the channel that went quiet.
+
+01:47:00  55 - You raised that "that worker's own normal" is undefined when any
+               task type can land on any worker. Correct, and the clean fix is
+               the excluded signal. Resolved by using recent completion
+               ASYMMETRICALLY: a completion proves life, the absence of one
+               proves nothing.
+
+01:47:00  56 - You raised that fleet comparison needs many workers. Correct.
+               Settled: fixed thresholds for per-worker scoring, fleet
+               comparison ONLY for the correlated-silence veto, which is crude
+               enough to work at small scale and cannot be replaced by bands.
+
+02:05:00  57 - Built signal collection. Five files, observation only:
+               worker_signal_sample.go, signals_collect.go, signals_store.go,
+               suspicion.go (the black box, EMPTY), signals_sweep.go.
+               Started under ROLE=monitor, one flagged line in main.go.
+               detection_signals.go completion filter fixed to
+               Succeeded|Failed.
+               No scoring rule written. ActiveScorer is a NoopScorer returning
+               zero, so real signals accumulate while the rule does not exist.
+
+================================================================================
+THE TWO FORMATS  —  convention set 2026-11-05 16:19
+================================================================================
+This log uses two formats and alternates between them for the remainder of the
+project. Pick by what the entry is recording, not by date.
+
+
+TIMESTAMP FORMAT  —  for decisions and brainstorming
+
+    HH:MM:SS  N - what happened
+
+  Use it for: a call being made, an option being rejected, a correction, a
+  scope decision, something realised in conversation, a reading of the
+  literature. These are cheap to write, read in sequence, and there is no
+  configuration or result to record. Entries 1-57 are all of this kind.
+  Numbering continues from 57.
+
+
+WHRVA FORMAT  —  for experiments and results
+
+    WHY     the information that was missing and why it mattered
+    HOW     the run configuration, or the reasoning if no run was involved
+    RESULT  what came out, numbers included
+    VERDICT which signals or claims live, which die
+    ACTION  what had to change in the system because of it
+
+  Use it for: anything with a run configuration, anything producing a number
+  that might end up in the paper, anything that promotes or kills a signal.
+  An experiment is not legible later without its purpose and its configuration
+  sitting next to its result -- which is the whole reason for the second
+  format. Numbered [00], [01], ... in a sequence of its own.
+
+  Header the entry with the run configuration verbatim from loadgen and from
+  the injector environment variables, so a result can always be traced to the
+  run that produced it.
+
+
+BORDERLINE CASES, AND HOW THEY WERE CALLED HERE
+  [03] (ack-ambiguity fix) and [05] (injectcheck bug) are code changes reached
+  by reasoning, not experiments, so by the rule they could have been timestamp
+  entries. They are kept as WHRVA because each one carries a verdict that
+  affects how later measurements must be read, and that verdict needs to be
+  findable. Rule of thumb: if a future session reading the paper's numbers
+  would need the entry to interpret them, use WHRVA whatever produced it.
+
+
+================================================================================
+[00]  2026-11-04, 22:48 - 2026-11-05 00:50  —  RETROSPECTIVE:
+      WHY THE PAPER MOVED  Plan A -> Degradation -> recovery under uncertainty
+      no experiment; this entry exists because the decision is spread across
+      entries 35-51 above and is unreadable as a sequence
+================================================================================
+
+WHY THIS ENTRY EXISTS
+  The paper changed direction twice in one evening. Reading entries 35 through
+  51 in order does not make the reasoning visible, and the reasoning is the part
+  that has to be defensible in a viva. What follows is the same sequence
+  reconstructed as an argument.
+
+  The professor-agreed research objective was NOT changed, and must never be
+  reworded. Verbatim:
+
+    "การหาวิธีปรับระยะเวลา Timeout ให้เหมาะสมกับสถานการณ์ (real-time) หรือศึกษาแนวทางอื่นที่ไม่ต้อง
+     พึ่งพา Fixed Timeout เพื่อให้ Reclaimer สามารถตรวจจับ Worker"
+
+  The objective has two branches: adapt the timeout to the situation, OR study
+  approaches that do not depend on a fixed timeout. Plan A was the first branch.
+  When the first branch turned out to be empty, the work moved to the second
+  branch, which the objective already authorises. The pivot is inside the
+  agreement, not a departure from it. This matters more than any other sentence
+  in this entry.
+
+
+--------------------------------------------------------------------------------
+STAGE 1 — PLAN A: ADAPT THE HEARTBEAT THRESHOLD
+--------------------------------------------------------------------------------
+
+WHAT IT WAS
+  Give each worker its own threshold for "time since last heartbeat", computed
+  from four signals: S1 time since last completion, S2 pending-queue growth,
+  A1 declared-busy-with-no-progress, A2 failure rate against the fleet. A worker
+  looking suspicious gets a shorter threshold and is declared gone sooner.
+
+WHY IT COLLAPSED — four findings, in the order they landed
+  1. (entry 39) The 30s freshness window is not a timing margin. It is a budget
+     of two consecutive FAILED DATABASE WRITES. StartHeartbeat does not retry,
+     so 30s against a 10s emit interval tolerates exactly two misses. The figure
+     was already well chosen for a reason that has nothing to do with timing.
+
+  2. (entry 40) Therefore lowering the threshold does not trade latency against
+     false positives, which is the trade every adaptive detector in the
+     literature is built to manage. It spends the write-failure grace margin.
+     The floor is (tolerated failures + 1) x emit interval, which is a hard
+     constraint, not a tunable one.
+
+  3. (entry 41) The 30s and the 120s are in SERIES, and I had had their roles
+     backwards. GATE 1 is XAutoClaim MinIdle=120s on MESSAGE age. GATE 2 is the
+     30s heartbeat check. Detection latency is owned by the 120s plus the 15s
+     poll. The 30s is a VETO: it can defer a recovery, never accelerate one.
+     Adapting a veto downward changes nothing about how fast anything is
+     detected.
+
+  4. (entry 42) Taking stock: exactly ONE per-worker timeout exists in the whole
+     system, and it is already justified. There was nothing left to adapt.
+
+THE ROOT CAUSE, IDENTIFIED AFTERWARDS
+  Every adaptive failure detector in the literature — phi accrual above all —
+  adapts to VARIANCE IN NETWORK DELAY. That is the quantity that makes a fixed
+  timeout wrong. This system has no transport on the heartbeat path at all: the
+  worker writes directly to a Postgres instance on the same host. Measured
+  variance sd 0.006s, later confirmed at sd 0.002-0.003s over 11,004 intervals
+  with zero misses.
+
+  There was no variance to adapt to. Plan A was not badly designed; it was aimed
+  at a quantity this system does not have.
+
+STATUS
+  Dead. Correctly dead, and the measurement that killed it is itself a paper
+  result: the fixed threshold in this system is well chosen, and the honest
+  answer to "why not just use a fixed timeout" is that for the heartbeat
+  channel, you should. That answer is committed to in the paper in four places
+  (entry 38).
+
+
+--------------------------------------------------------------------------------
+STAGE 2 — DEGRADATION: THE INTERMEDIATE ATTEMPT
+--------------------------------------------------------------------------------
+
+WHAT IT WAS
+  If the timeout is fixed and correct, then look for a condition the fixed rule
+  cannot see at all. S1's real target (entry 35) is not failure but DEGRADATION:
+  a worker that is alive, heartbeating perfectly, and whose throughput has
+  collapsed. Treat degradation as a parameter set — onset, rate, ceiling, hold,
+  outcome, seed (entry 37) — rather than as fixed scenarios.
+
+WHY IT DID NOT SURVIVE AS THE PAPER'S SPINE
+  Two reasons, and they are the same two that had already killed A1 at entry 19.
+
+  1. WRONG LAYER. Degradation is about whether the WORK is progressing. The
+     system already owns that question elsewhere: checkStuckTasks, RUN_STUCK at
+     60s, at the run level. Worker failure detection asks whether the PROCESS is
+     alive. Answering a run-level question with a worker-level detector means
+     building a second stuck-task detector and calling it something else.
+
+  2. IT CHANGES NO DECISION. (entry 20, correcting an error of mine) A degraded
+     worker is still heartbeating, so AttemptOwnerGone returns false and
+     PlanRecovery returns Wait. The baseline never recovers from a degraded
+     worker, so detecting degradation more cleverly does not prevent any
+     mistake. There was no error to reduce.
+
+STATUS
+  Not dead as a measurement — degradation remains a usable injection parameter
+  set, and S1's sensitivity to it is real. Dead as the paper's research
+  question, because a detector that changes no decision is not a contribution.
+
+
+--------------------------------------------------------------------------------
+STAGE 3 — THE PIVOT, WHICH CAME FROM A QUESTION I HAD NOT THOUGHT TO ASK
+--------------------------------------------------------------------------------
+
+HOW IT HAPPENED
+  (entry 45) YOU asked whether duplicate execution is even possible in this
+  system, reasoning that a worker has to be gone before the reclaimer takes its
+  work. Checking the code against that question produced the finding the whole
+  paper now rests on:
+
+    prepareRecovery declares a worker gone. It has NO AUTHORITY over that
+    worker's process. Go cannot interrupt a running handler from outside.
+    Abandoning the attempt is precisely what disarms the duplicate guard at
+    worker.go:113. IdempotencyKey covers submission, not execution.
+
+    Therefore INCORRECT RECOVERY and DUPLICATE EXECUTION are the same event,
+    counted by one metric. A genuinely dead worker cannot run anything twice,
+    so every duplicate is by definition a recovery that should not have
+    happened.
+
+  (entry 46) Named from the literature: the fencing problem. Leases (Gray &
+  Cheriton 1989), Chubby, ZooKeeper, Kubernetes. Falcon's answer is to kill the
+  suspected node outright, which this system cannot do.
+
+WHAT THE QUESTION BECAME
+  (entries 47-51) From:
+      "when should the reclaimer declare a worker dead?"      [Plan A]
+  To:
+      "How should a distributed job scheduler decide whether to recover a
+       worker's unfinished work when the worker is unresponsive but its actual
+       condition is unknown?"
+
+  The adapted quantity moved from a death-declaration threshold to the RECOVERY
+  decision itself. The per-worker suspicion score is consulted by the recovery
+  path, not by the liveness check — which also resolves entry 23's constraint
+  cleanly, because the heartbeat stays the measurement and never becomes an
+  input to its own bar.
+
+WHY THIS DIRECTION IS BETTER, STATED PLAINLY
+  It survives every possible outcome of the measurements. If the signals turn
+  out strong, the result is a recovery decision that avoids duplicates the fixed
+  rule causes. If they turn out weak, the result is a measured statement about
+  what is observable from inside a broker-backed queue with no authority over
+  its consumers. Plan A had one outcome that was publishable and one that was a
+  dead end. This has no dead end.
+
+  It is also the branch the agreed objective already named: an approach that
+  does not depend on a fixed timeout.
+
+TWO CORRECTIONS I HAD TO ACCEPT ALONG THE WAY
+  (entry 48) I pushed back on the new direction by calling it the
+  previously-rejected Plan B, and was applying a novelty standard YOU had
+  rejected on day one. The drawing analogy settled it: taking technique from
+  several artists and producing your own work is not copying. The goal was never
+  to solve a problem nobody has solved. It is to solve a problem with a method
+  nobody has bothered to apply to it. Conceded, and section 0 of the handover
+  now states this so a future session cannot relitigate it.
+
+  (entry 44) GPT was right on two points and both are now scoped into the paper
+  rather than claimed away: recovery latency does NOT improve if the 120s is
+  retained on the recovery path, so the earlier "3-4x" figure covered detection
+  only; and worker-first detection is standard practice in Kubernetes, YARN and
+  the Kafka coordinator, so it is not an insight those systems lack.
+
+POSITIONING, SETTLED
+  (entries 49-50) Both failure models are real and in production use. Mine:
+  broker-backed queue, reclaim by message idle time, framework has no authority
+  over consumers — SQS visibility timeout, Kafka consumer groups, Redis Streams,
+  RabbitMQ, Celery acks_late. Memishi et al. 2017: framework owns its executors
+  and can kill them — YARN, Spark, Kubernetes Jobs. The industry answer to my
+  failure model is "make your consumers idempotent", which is a workaround and
+  worth pushing on.
+
+  A reader would call this inspired rather than copied, provided three things
+  hold: phi accrual is cited in section 4 and not only in the comparison table,
+  the distance from it is not overstated, and either the accrual mathematics are
+  actually used or a different word is used. All three are now constraints on
+  the write-up.
+
+ACTION TAKEN
+  (entries 52-57) All four artifacts updated — paper, handover, worklog,
+  diagram, the diagram rebuilt as three panels: as-implemented, the duplicate
+  execution failure mode, the proposed design with fencing. Tier list rewritten
+  against the new criterion: not "predicts death" but "helps decide whether
+  recovery is safe now", which splits the signals into suspicion-raising and
+  life-proving. Signal collection built as observation only, with the scoring
+  rule deliberately left empty.
+
+  FORWARD NOTE, written 2026-11-05: stage 3 was vindicated by measurement the
+  following day. Entry [06] below records a confirmed duplicate execution — both
+  attempts of one job succeeding, 43.9s of overlap — produced by exactly the
+  mechanism identified at entry 45, with all three signals reporting life at the
+  instant the fixed rule declared the worker dead. The pivot was not a retreat
+  from a failed plan; it moved the paper onto the one thing in this system that
+  actually goes wrong.
+
+
+================================================================================
+WORKLOG — 2026-11-05
+================================================================================
+
+WHERE THE DAY STARTED
+  Three candidate signals plus one veto, all measured as VARYING but none yet
+  shown to DISCRIMINATE. The scoring rule (internal/worker/suspicion.go) is
+  deliberately still empty — ActiveScorer is NoopScorer. Nothing in this day's
+  work consumed a score; every result below is about whether the inputs are
+  trustworthy.
+
+    S1  consumer activity      Redis XInfoConsumers idle time
+    S2  pending membership     Redis XPendingExt message-id turnover
+    A1  recent completion      Postgres attempts finished_at
+    V   correlated silence     fleet_silent_count / fleet_size  (veto only)
+
+NOTE ON TIMES
+  Entries [01] and [02] are reconstructed from saved result files and are
+  approximate — verify against results/ before citing any number from them in
+  the paper. [03] onward are anchored to database timestamps or to the exact
+  times the code files were written, and are reliable to the second.
+  All times local (UTC+07). Database timestamps are UTC; subtract 7 hours.
+
+
+================================================================================
+[01]  2026-11-05, morning  —  OVERNIGHT SOAK, ANALYSIS
+      run config: rate 20/min, ~6.5h, loadgen manifest recorded
+      raw output:  results/03-overnight.zip
+================================================================================
+
+WHY
+  Three things were unverified and all three needed a long run rather than a
+  long argument:
+   (a) whether the 10s heartbeat ever actually misses a write, because the
+       entire 30s freshness window is justified as a two-failed-write budget;
+   (b) whether S1's idle-time ceiling is a real bound or an artefact of a short
+       sample;
+   (c) whether the signals vary at all under sustained load, as opposed to
+       varying only at startup and shutdown.
+
+HOW
+  Three workers, monitor, reclaimer, loadgen at 20 tasks/min for ~6.5h with
+  durations skewed 80/15/5 across 5-20s / 20-60s / 60-180s. Signal sweep at the
+  default 15s reclaim interval. Analysed with scripts/gatecheck.sql.
+
+RESULT
+  Heartbeat:  11,004 consecutive intervals. sd 0.002-0.003s, max gap 10.062s,
+              ZERO gaps over 15s across 8.8h of load.
+              Mean interval 10.006s against a 10.000s timer, so the 6ms excess
+              is the database write latency, sd 3ms — measured for free.
+  S1:         ceiling ~5030ms, set by the XREADGROUP Block: 5s. Zero false
+              claims of life across ~2000 idle samples.
+  S2:         FAILED in its count-only form. 0 of 939 full-and-flat sweeps
+              produced an event. The pending COUNT is flat at capacity because
+              every completion is instantly replaced by a new claim.
+  Independence: 0.3% of sweeps all-dark with a free slot, 16.8% at capacity.
+              The 16.8% is entirely S2's failure.
+
+VERDICT
+  S1 confirmed strong. A1 usable (p50 3.4-5.8s, p90 12.5-18s; carries 75% of
+  coverage at capacity, but Postgres-sourced so blind in a DB partition).
+  S2 unusable as built.
+  The heartbeat result also closes Plan A's line of enquiry for good — see [00]
+  stage 1. The 30s window is a write-failure budget, and on this hardware the
+  writes do not fail. There is nothing adaptive to do to it.
+
+ACTION
+  Rebuild S2 to record message IDs rather than a count.
+
+
+================================================================================
+[02]  2026-11-05, ~13:50-14:32  —  S2 REBUILD: ID-BASED MEMBERSHIP
+      run config: 671 tasks submitted, ~20 min plus drain
+      files:  internal/models/worker_signal_sample.go
+              internal/worker/signals_collect.go
+      raw output:  gatecheck + s2check, pasted in session
+================================================================================
+
+WHY
+  S2 had to be rescued or dropped. The hypothesis was that at capacity the
+  pending COUNT is flat but MEMBERSHIP still turns over, so recording the IDs
+  themselves would recover the signal exactly where the count form died.
+
+HOW
+  Store the pending set per sweep as "id:ageMs" pairs (PendingEntries), then
+  diff consecutive sweeps and classify each departed ID four ways:
+    StillHeldSinceLast / ReassignedSinceLast / AckedSinceLast / AckedAmbiguous
+  Two Redis calls per queue per sweep: XInfoConsumers + XPendingExt with no
+  consumer filter. Validated with 671 tasks and scripts/s2check.sql.
+
+RESULT
+  Coverage of full-and-flat sweeps: 195/204 = 95.6%, against 0/939 for the
+  count-only form. Event rate roughly 10x (76 vs 7 per worker).
+
+  Two things fell out of the same data that were not being looked for:
+   - XAutoClaim reassigns messages ON SURFACING, before PlanRecovery decides.
+     13 messages were reassigned away from workers that were alive, because the
+     message had aged past the 120s idle threshold while a long job ran.
+   - pending_count therefore MISATTRIBUTES a worker's capacity state 79% of the
+     time at saturation. Verified separately: 11 of 11 ceiling-exceeding
+     slot-free samples had running_attempts actually at capacity.
+
+VERDICT
+  S2 promoted from unusable to strong (not equal to S1).
+  The three-way load classifier built on pending_count is DEAD. Deleted. S1 is
+  purely one-directional: low idle proves life, high idle proves nothing.
+
+ACTION
+  Classifier removed. Ack inference needs a correctness fix — see [03].
+
+
+================================================================================
+[03]  2026-11-05, 14:30-14:47  —  ACK-AMBIGUITY FIX  (no experiment)
+      files:  internal/models/worker_signal_sample.go   (14:30)
+              internal/worker/signals_collect.go        (14:31)
+              scripts/s2check.sql                       (14:47)
+================================================================================
+
+WHY
+  A correctness bug in S2, found by reasoning rather than measurement, and
+  serious enough to invalidate every later run if left in.
+
+  The reclaimer acknowledges messages it has reclaimed and processed. A departed
+  message ID was being counted as proof the WORKER acked it. So after any
+  SIGKILL, the reclaimer cleaning up the dead worker's messages would have
+  credited those acks to the corpse — S2 would report proof of life for a
+  process that no longer existed. That is worse than a signal that goes silent.
+
+HOW
+  An exact age bound instead of an assumption. A departed ID counts as a clean
+  ack only if its age plus the elapsed sweep interval is still below the 120s
+  reclaim threshold, which is the earliest point the reclaimer could have
+  touched it. Anything older goes to AckedAmbiguous and is NOT counted as
+  evidence of life.
+
+      case present && owner == workerID:  StillHeldSinceLast++
+      case present:                       ReassignedSinceLast++
+      case age+elapsed < reclaimIdle:     AckedSinceLast++
+      default:                            AckedAmbiguous++
+
+  s2check.sql gained Q7 (ambiguity rate), Q8 (independence), Q9 (full + no-A1
+  worst case).
+
+RESULT
+  No rerun needed: the fix only ever moves evidence from the "alive" bucket to
+  the "unknown" bucket, so it cannot manufacture a false positive, and the
+  earlier numbers were conservative rather than wrong.
+
+VERDICT
+  S2's proof-of-life claim is now sound under worker death, which is the one
+  condition that would otherwise have broken it.
+
+ACTION
+  None further.
+
+
+================================================================================
+[04]  2026-11-05, 15:20:04 - 15:33  —  INJECTION 1: HEARTBEAT SUPPRESSION
+      run config: seed=300, rate=20/min, duration=10m
+      injection:  INJECT_HB_FAIL_WORKER=w2, AT=180s, FOR=120s
+      fleet:      w1, w2, w3 (w1 and w3 untouched controls)
+      new files:  internal/worker/inject.go
+                  internal/worker/heartbeat.go  (one if-statement)
+                  scripts/injectcheck.sql
+      ground truth from w2 terminal:
+                  INJECTION START  2026-11-05T08:23:04.9099466Z
+                  INJECTION END    2026-11-05T08:25:04.9171397Z
+                  120.007s, 12 suppressed writes (= 120s / 10s, none leaked)
+================================================================================
+
+WHY
+  Everything up to here showed the signals VARY. None of it showed they
+  DISCRIMINATE. The question the whole method rests on had not been asked:
+
+    while the heartbeat says nothing, do the Redis-sourced signals keep saying
+    the worker is alive?
+
+  This condition cannot be produced any other way in this sandbox. Stopping the
+  process produces a dead worker. Pausing Postgres hits all workers at once,
+  which is a different experiment. Network isolation is impossible because all
+  three workers share one database.
+
+HOW
+  Suppress ONLY the heartbeat write, for one named worker, for a fixed window
+  measured from that worker's first heartbeat attempt. Attempt state, events and
+  task results write normally — deliberately, so "the detector went blind" is
+  separated from "the worker's work broke". The suppressed write is logged, not
+  retried, exactly as a genuine failure already is.
+
+RESULT  (8 sweeps inside the window)
+  heartbeat_age_ms climbed 13,299 -> 118,352. Past the 30s threshold in 6 of 8.
+
+    sweep      hb_age   S1  S2  A1
+    08:23:08    13299    t   f   t
+    08:23:23    28305    t   t   t
+    08:23:38    43311    t   t   t
+    08:23:53    58321    t   f   t
+    08:24:08    73336    t   f   t
+    08:24:23    88341    t   t   t
+    08:24:38   103346    t   t   t
+    08:24:53   118352    t   t   t
+
+    phase      sweeps  hb>30s   S1     S2     A1    all_dark
+    before       16       0    16/16   5/16   7/16     0
+    DURING        8       6     8/8    5/8    8/8      0
+    after        20       0    20/20  15/20  18/20     0
+
+  consumer_idle_ms stayed between 1,140 and 4,551 throughout the blind period —
+  never near the 5,100 ceiling. S1 did not degrade at all.
+  S2's hit rate did not drop during the injection (5/8 vs 5/16 before): its rate
+  tracks work volume, not worker health, which is correct for a proof-of-life
+  signal.
+  Controls w1 and w3: 8/8 S1 alive, hb_age_max 5,816 / 8,226. Unremarkable.
+  fleet_silent_count went 0 -> 1 -> 0 on all three workers, exactly across the
+  window. One silent of three is not correlated, so the veto correctly did NOT
+  fire. First evidence it can distinguish a single-worker fault.
+
+  Free result, not looked for: the 08:22:53 BEFORE sweep had a perfectly healthy
+  heartbeat (8,295ms) but S2 false AND A1 false. S1 alone held it. A healthy
+  worker went dark on two of three signals with nothing wrong — independence
+  doing its job, in a sweep unrelated to the injection.
+
+  NOT MEASURED: zero task.recovery_started in the entire table. GATE 1 is
+  XAutoClaim MinIdle=120s on MESSAGE age; w2's longest job in the window was
+  54s, so no message of w2's ever reached the gate and the stale heartbeat was
+  never consulted. The baseline's incorrect-recovery count remained unmeasured.
+  This is a precondition not being met, not a failed experiment.
+
+VERDICT
+  Signal SENSITIVITY established: the method's inputs survive exactly the
+  failure that blinds the baseline. Specificity (do they go dark for a genuinely
+  dead worker?) still untested — see STANDINGS.
+
+ACTION
+  None to the system. Analysis script was wrong — see [05].
+
+
+================================================================================
+[05]  2026-11-05, 15:33  —  injectcheck.sql BUG, FOUND AND FIXED
+================================================================================
+
+WHY
+  Version 1 of the script returned zero rows for every section and said nothing
+  about why.
+
+WHAT WENT WRONG
+  It located the injection by taking the LARGEST heartbeat gap in the table. On
+  an uncleaned database the largest gap is the multi-hour shutdown between runs,
+  and it belonged to r1 — a reclaimer, which has no signal samples at all. Every
+  section downstream filtered on worker_id = 'r1'. The script failed SILENTLY.
+
+HOW FIXED
+  Three changes. The window is resolved ONCE into a temp table so every section
+  is guaranteed to be talking about the same window; it is PRINTED FIRST so a
+  wrong pick is visible immediately; and only gaps that could plausibly be an
+  injection are considered —
+    - on a worker that actually has signal samples (excludes r1, Schedule_Buddy)
+    - between 30s and 10 minutes long (excludes shutdowns)
+    - with >= 2 sweeps landing INSIDE the gap  <- the real discriminator: during
+      an injection the worker keeps being observed; a process that was down has
+      no samples at all
+    - most recent of those that qualify
+
+RESULT
+  Picked w2 / 08:22:54.903917 -> 08:25:04.917139 / 130.0s / 8 sweeps inside.
+  Matches the terminal's ground truth exactly: the last good write was one 10s
+  interval before INJECTION START, so 120s suppressed + 10s interval = 130s.
+  The three rejected candidates all showed sweeps_inside = 0, confirming the
+  discriminator is structural and not just a size filter.
+
+VERDICT
+  "Derive the window from the data so the analysis cannot drift" was the right
+  instinct and still produced a wrong answer, because the derivation had no
+  guard and no way to announce failure.
+
+ACTION
+  Standing rule: any auto-detected parameter gets printed before it is used.
+
+
+================================================================================
+[06]  2026-11-05, 15:38:03 - 15:50  —  INJECTION 2: DUPLICATE EXECUTION
+      run config: seed=400, rate=4.0/min, duration=8m0s, hang-rate=0.000,
+                  manifest=loadgen-manifest.jsonl
+      injection:  INJECT_HB_FAIL_WORKER=w2, AT=60s, FOR=360s
+                  armed 15:38:03.322, suppression 15:39:03 -> 15:45:03
+      fleet:      w2 ONLY (plus monitor, reclaimer r1)
+      database:   NOT cleaned beforehand — see CONTAMINATION below
+      new file:   scripts/hangcheck.sql
+================================================================================
+
+WHY
+  [04] left the baseline's incorrect-recovery count unmeasured because GATE 1
+  never fired. To make it fire, a message has to sit unacked past 120s WHILE the
+  worker is alive and its heartbeat is stale. The plan was a deliberately hung
+  handler to hold a message forever.
+
+HOW
+  Longer suppression window (360s rather than 120s) starting earlier (60s rather
+  than 180s), so that the heartbeat is already stale by the time any message
+  crosses 120s idle. w2 run alone so a targeted task could not land elsewhere.
+
+  The hang task was never claimed (hangcheck Q7 returned zero open attempts), so
+  the hang was not what produced the result. An ORDINARY 174-second task from
+  loadgen's long tail did it instead. No artificial hang was necessary.
+
+RESULT — DUPLICATE EXECUTION, BOTH ATTEMPTS SUCCEEDED
+  job 01M6NDR2W5N48P775Z4ACQYRHR
+
+    attempt  worker   started         finished        status
+       1     w2       08:38:37.609    08:41:31.642    Succeeded
+       2     r1       08:40:47.715    08:43:41.748    Succeeded
+
+  43.9 seconds of overlap with both attempts executing the same task.
+
+  GATE 2 passed on a heartbeat 114.4s stale (last write 08:38:53.343, decision
+  08:40:47.698). The suppression began at 08:39:03, so the gate was looking at
+  exactly what the injection removed and nothing else.
+
+  Attempt 1 emitted attempt.heartbeat every 10s with no miss, straight through
+  the recovery decision and on to success. From 08:40:57 the events arrive in
+  PAIRS 105ms apart — two attempts beating at once:
+
+      08:40:57.615  attempt.heartbeat   <- attempt 1, declared dead 10s earlier
+      08:40:57.720  attempt.heartbeat   <- attempt 2, the recovery
+      08:41:07.615 / .720
+      08:41:17.615 / .720
+      08:41:27.615 / .720
+      08:41:31.643  attempt.succeeded   <- attempt 1 finishes anyway
+
+  task.progress at 08:40:01: a step of attempt 1 completed 46 seconds BEFORE
+  the reclaimer declared w2 gone.
+
+  What the signals said at the moment of the incorrect recovery:
+
+    sec_from_recovery   hb_age     S1  S2  A1
+          -5           109,269      t   t   t
+         +10           124,277      t   t   t
+
+  Across the 12 sweeps in the +/-90s band: S1 12/12, S2 8/12, A1 9/12,
+  all_dark 0/12. consumer_idle_ms never exceeded 4,901.
+
+VERDICT
+  This is the baseline measurement the method is compared against: one incorrect
+  recovery, producing a confirmed duplicate execution, with the worker's own
+  event stream as proof it was alive and progressing the whole time — and with
+  all three signals reporting life at the decision instant.
+
+  It also settles entry 45's question correctly rather than overturning it. The
+  reasoning that duplicate execution should be impossible, because a worker must
+  be gone before the reclaimer takes its work, is RIGHT about the unmodified
+  system; GATE 2 is exactly that check and it works. What this shows is that the
+  guarantee is CONDITIONAL on the heartbeat channel being reliable. Break only
+  that channel and the guarantee becomes a duplicate. That condition is the
+  paper's premise, now measured rather than argued.
+
+THREE FINDINGS THAT CAME OUT SIDEWAYS
+  1. attempts.status LIES about recoveries.
+     Q8 reported zero abandoned attempts, while the event trail clearly shows
+     attempt.abandoned firing at 08:40:47.692. Attempt 1 finished afterwards and
+     overwrote its own row to Succeeded, erasing the recovery's bookkeeping.
+     CONSEQUENCE: incorrect recoveries CANNOT be counted from attempts.status.
+     They must be counted from event_envelopes, or structurally as two attempts
+     on one job_id. hangcheck.sql does the latter. Needs a line in paper §5.5.
+
+  2. run.lost fired at 08:39:47 — 54s after w2's last heartbeat, a full 60
+     SECONDS BEFORE the reclaimer acted at 114s. Two components in the same
+     system reacting to the same event on different thresholds. Not previously
+     discussed; currently a loose end, pending a look at what writes it.
+
+  3. fleet_size = 1 for this whole run, so fleet_silent_count = 1 means 1 of 1.
+     The correlated-silence veto was DEGENERATE: on a fleet of one, 100% silence
+     is indistinguishable from a shared-dependency failure. The fleet columns
+     from this run are unusable. Nothing consumed them (ActiveScorer is still
+     NoopScorer) so the result above is unaffected.
+     Side benefit: fleet_size = 1 with w1/w3 having run earlier the same day
+     proves clean shutdown sets stopped_at and the newest-instance query
+     correctly excludes dead instances — which closes the instance-flapping
+     worry raised at entry 8.
+
+CONTAMINATION, AND WHY IT DOES NOT MATTER HERE
+  The database was not wiped before this run, and Redis was not flushed. It did
+  not matter because the result is ONE NAMED JOB, not a count. hangcheck Q6
+  separates the hung job from any other recoveries, and in the event it showed
+  exactly one task.recovery_started in the whole table. A run whose answer is
+  "how many" would have been ruined; this one was not.
+  The previous run's output ([04]) was never saved to a file before this run
+  started, but the rows are still in the table and can be re-extracted with the
+  window pinned to literals.
+
+ACTION
+  No system change. Counting method for the paper changes: events, not attempt
+  status.
+
+
+================================================================================
+STANDINGS — END OF 2026-11-05
+================================================================================
+
+MEASURED AND SETTLED
+  Heartbeat is 10s +/- 0.003s with zero misses in 11,004 intervals; the 30s
+  window is a write-failure budget, not a tunable margin.         [01]
+  Database write latency 6ms, sd 3ms.                             [01]
+  S1 ceiling 5,030ms; zero false claims of life.                  [01][04][06]
+  S2 id-based form: 95.6% coverage where the count form got 0%.   [02]
+  A1 usable, Postgres-sourced, blind in a DB partition.           [01]
+  XAutoClaim reassigns on surfacing; pending_count misattributes
+    capacity state 79% of the time at saturation.                 [02]
+  Signals stay alive through a 118s heartbeat blackout, 0 all-dark. [04]
+  Baseline produces a confirmed duplicate execution when the
+    heartbeat channel alone fails.                                [06]
+  Incorrect recoveries must be counted from events, not status.   [06]
+
+NOT YET MEASURED — IN PRIORITY ORDER
+  1. SPECIFICITY (SIGKILL). The single most important gap. Everything above
+     shows the signals say "alive" when the worker IS alive. None of it shows
+     they say "dead" when it is dead. Without this the sensitivity result is
+     vacuous — a signal stuck on "alive" would have passed every test so far.
+     Needs no injector: three workers, load running, kill one process outright.
+     Expect S1 past the ceiling within ~5s, S2 to zero permanently, A1 ageing
+     without bound, and the resulting recovery to be CORRECT.
+  2. CORRELATED SILENCE (docker pause pii-test-postgres). The only test of the
+     veto's positive direction. REQUIRES at least 3 workers running, or
+     fleet_silent/fleet_size is degenerate as in [06].
+  3. SIGSTOP. A process that is alive but scheduled out — S1 and S2 should both
+     go dark while the process still exists.
+  4. HANG STEP. Still untested; [06] got its result without one. Lower priority
+     now, but it is the only way to produce a worker that is healthy while its
+     work makes no progress.
+  5. Concurrency sweep (MAX_CONCURRENCY 1/2/4/8). Optional calibration.
+
+STILL DELIBERATELY EMPTY
+  internal/worker/suspicion.go — the scoring rule. ActiveScorer is NoopScorer
+  returning (0, "noop"). Nothing in this day's work needed it, and nothing in
+  this day's results depends on it. The factor list it will eventually consume
+  now includes "full, all jobs longer than a sweep" from [02].

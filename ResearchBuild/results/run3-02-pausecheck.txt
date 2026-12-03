@@ -1,0 +1,111 @@
+﻿SET
+== 0. the pause: a gap that hit every worker at once ==
+DROP TABLE
+SELECT 1
+   components_affected counts every component that went silent together,
+   workers and reclaimer alike. Under 3 means this was not a shared
+   failure and the rest of this script does not apply.
+          pause_start          |           pause_end           | components_affected | pause_seconds 
+-------------------------------+-------------------------------+---------------------+---------------
+ 2026-11-07 14:53:55.953195+00 | 2026-11-07 14:56:59.040068+00 |                   5 |         183.1
+(1 row)
+
+
+== 1. per component: how stale was each one on resume? ==
+   every one of these was ALIVE the whole time. This column is what the
+   reclaimer saw the instant Postgres came back.
+    worker_id    |          last_before          |          first_after          | silent_seconds 
+-----------------+-------------------------------+-------------------------------+----------------
+ Consumer_Backup | 2026-11-07 14:53:53.822662+00 | 2026-11-07 14:57:09.037393+00 |          195.2
+ Schedule_Buddy  | 2026-11-07 14:53:53.822662+00 | 2026-11-07 14:57:09.035678+00 |          195.2
+ w1              | 2026-11-07 14:53:55.953195+00 | 2026-11-07 14:56:59.040068+00 |          183.1
+ w2              | 2026-11-07 14:53:47.652754+00 | 2026-11-07 14:56:59.040068+00 |          191.4
+ w3              | 2026-11-07 14:53:49.548809+00 | 2026-11-07 14:57:09.03619+00  |          199.5
+(5 rows)
+
+
+== 2. THE STAMPEDE: recoveries in the two minutes after resume ==
+   each one is an incorrect recovery against a live worker. The count is
+   the headline number of this experiment.
+      event_type       |          occurred_at          |           job_id           | sec_after_resume 
+-----------------------+-------------------------------+----------------------------+------------------
+ task.recovery_started | 2026-11-07 14:56:49.066846+00 | 01M6V7YYZ0TRQTV7991D0FAJ8E |            -10.0
+(1 row)
+
+
+== 3. counted, and how many produced a real duplicate ==
+   duplicate = two attempts on one job AND the first one went on to
+   finish anyway. That is work actually performed twice.
+ jobs_recovered | jobs_with_two_attempts | jobs_executed_twice | duplicate_completions 
+----------------+------------------------+---------------------+-----------------------
+              1 |                      1 |                   1 |                     2
+(1 row)
+
+
+== 4. what the veto would have seen, on the sweeps around resume ==
+   fleet_silent_count / fleet_size is the ratio. Near 1.0 across the
+   whole fleet with Redis still answering is the correlated signature.
+   NOTE: during the pause no rows exist here at all -- Postgres could not
+   be written. Those sweeps are in signal-samples.jsonl, marked
+   "degraded". This query only sees before and after.
+          observed_at          | sec_from_resume | worker_id | heartbeat_age_ms | fleet_size | fleet_silent_count | silent_ratio | s1_alive | s2_alive 
+-------------------------------+-----------------+-----------+------------------+------------+--------------------+--------------+----------+----------
+ 2026-11-07 14:53:08.881759+00 |            -230 | w1        |             2948 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:53:08.881759+00 |            -230 | w2        |             1241 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:53:08.881759+00 |            -230 | w3        |             9349 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:53:23.88805+00  |            -215 | w1        |             7949 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:53:23.88805+00  |            -215 | w2        |             6245 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:53:23.88805+00  |            -215 | w3        |             4350 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:53:38.893035+00 |            -200 | w1        |             2947 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:53:38.893035+00 |            -200 | w2        |             1244 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:53:38.893035+00 |            -200 | w3        |             9351 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:53:53.897012+00 |            -185 | w1        |             7948 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:53:53.897012+00 |            -185 | w2        |             6244 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:53:53.897012+00 |            -185 | w3        |             4348 |          3 |                  0 |         0.00 | f        | f
+ 2026-11-07 14:57:04.04395+00  |               5 | w1        |             5003 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:57:04.04395+00  |               5 | w2        |             5003 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:57:04.04395+00  |               5 | w3        |             5011 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:57:19.051249+00 |              20 | w1        |                8 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:57:19.051249+00 |              20 | w2        |                7 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:57:19.051249+00 |              20 | w3        |               12 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:57:34.054941+00 |              35 | w1        |             5010 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:57:34.054941+00 |              35 | w2        |             5009 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:57:34.054941+00 |              35 | w3        |             5012 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:57:49.059879+00 |              50 | w1        |               10 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:57:49.059879+00 |              50 | w2        |               11 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:57:49.059879+00 |              50 | w3        |               12 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:58:04.063391+00 |              65 | w1        |             5011 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:58:04.063391+00 |              65 | w2        |             5011 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:58:04.063391+00 |              65 | w3        |             5010 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:58:19.07028+00  |              80 | w1        |               14 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:58:19.07028+00  |              80 | w2        |               14 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:58:19.07028+00  |              80 | w3        |               13 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:58:34.073905+00 |              95 | w1        |             5015 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:58:34.073905+00 |              95 | w2        |             5015 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:58:34.073905+00 |              95 | w3        |             5015 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:58:49.07831+00  |             110 | w1        |               14 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:58:49.07831+00  |             110 | w2        |               14 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:58:49.07831+00  |             110 | w3        |               14 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:59:04.082416+00 |             125 | w1        |             5016 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:59:04.082416+00 |             125 | w2        |             5016 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:59:04.082416+00 |             125 | w3        |             5015 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:59:19.087971+00 |             140 | w1        |               15 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:59:19.087971+00 |             140 | w2        |               15 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:59:19.087971+00 |             140 | w3        |               16 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:59:34.092278+00 |             155 | w1        |             5017 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:59:34.092278+00 |             155 | w2        |             5017 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:59:34.092278+00 |             155 | w3        |             5018 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:59:49.099125+00 |             170 | w1        |               18 |          3 |                  0 |         0.00 | t        | t
+ 2026-11-07 14:59:49.099125+00 |             170 | w2        |               18 |          3 |                  0 |         0.00 | t        | f
+ 2026-11-07 14:59:49.099125+00 |             170 | w3        |               18 |          3 |                  0 |         0.00 | t        | t
+(48 rows)
+
+
+== 5. the gap in the sample table itself, stated plainly ==
+   sweeps_missing is how many 15s sweeps produced no row. Each one is a
+   degraded record in the JSONL mirror instead.
+ sweeps_expected_in_pause | sweeps_recorded_in_pause 
+--------------------------+--------------------------
+                       12 |                        0
+(1 row)
+

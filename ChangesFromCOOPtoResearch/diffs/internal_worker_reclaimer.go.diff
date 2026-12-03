@@ -1,0 +1,36 @@
+--- 01-coop-production/internal/worker/reclaimer.go
++++ 02-research/internal/worker/reclaimer.go
+@@ -75,17 +75,25 @@
+ 				// RFC-001 §6 / RFC-004 §14: only take the task over when the worker that owns its unfinished attempt
+ 				// is really gone. If it still looks alive, leave the message pending (do NOT acknowledge it): the
+ 				// worker will acknowledge it when it finishes, or a later pass will find it gone and recover it.
+-				if !prepareRecovery(ctx, JobId) {
++				recoveryCode := prepareRecovery(ctx, JobId)
++
++				switch recoveryCode {
++				case 0: //all good, task ended cleanly
++					if _, err := ackAndDelete(context.WithoutCancel(ctx), stream, WorkerGroupA, msg.ID); err != nil {
++						runlog.Ctx{RunID: JobId, WorkerID: reclaimer_id}.Error("could not acknowledge a delivery for an already-terminal task", "error", err)
++					}
++					continue
++				case 1:
++					events.LogEvent(ctx, JobId, "task.recovery_started", "reclaimer")
++					ProcessStream(ctx, reclaimer_id, stream, WorkerGroupA, msg)
++				case 2: //task overdued but worker aint dead yet
+ 					runlog.Ctx{RunID: JobId, WorkerID: reclaimer_id}.Info("reclaim deferred: the owning worker still looks alive, leaving the message pending")
+ 					continue
++				case 3: //worker dead, move on
++					events.LogEvent(ctx, JobId, "task.recovery_started", "reclaimer")
++					ProcessStream(ctx, reclaimer_id, stream, WorkerGroupA, msg)
++					runlog.Ctx{RunID: JobId, WorkerID: reclaimer_id}.Info("task reclaimed")
+ 				}
+-
+-				// RFC-005 §11 Lost Detection: this event is the durable evidence of a recovered/possibly-lost attempt, logged before reprocessing begins so detection time is captured accurately
+-				events.LogEvent(ctx, JobId, "task.recovery_started", "reclaimer")
+-
+-				// Reuses the same handling path as the primary consumer (ReadStream/ProcessStream in worker.go) — RFC-004 does not distinguish reclaim processing from normal processing, only how the message was acquired
+-				ProcessStream(ctx, reclaimer_id, stream, WorkerGroupA, msg)
+-				runlog.Ctx{RunID: JobId, WorkerID: reclaimer_id}.Info("task reclaimed")
+ 			}
+ 
+ 		}

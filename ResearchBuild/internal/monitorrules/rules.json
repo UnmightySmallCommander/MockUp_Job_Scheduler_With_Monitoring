@@ -1,0 +1,13 @@
+{
+  "apiVersion": "monitoring.job/v1alpha1",
+  "kind": "MonitoringRules",
+  "metadata": {
+    "name": "default",
+    "version": 1,
+    "description": "Per-job-type monitoring limits (seconds). MONITORING ONLY: nothing here stops a running job. A job type's own value beats the default, field by field. Anything not set keeps the old behaviour: stuck uses RUN_SILENT_AFTER_SECONDS (60s), a missed schedule uses 300s, and there is no duration check."
+  },
+  "spec": {
+    "defaults": {},
+    "job_types": {}
+  }
+}

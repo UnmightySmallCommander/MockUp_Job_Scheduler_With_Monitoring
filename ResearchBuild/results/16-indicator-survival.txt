@@ -1,0 +1,8 @@
+﻿SELECT count(*) FILTER (WHERE heartbeat_age_ms > 30000)              AS stale_samples,
+       count(*) FILTER (WHERE heartbeat_age_ms > 30000 AND conf_s1 > 0) AS s1_alive,
+       count(*) FILTER (WHERE heartbeat_age_ms > 30000 AND conf_s2 > 0) AS s2_alive,
+       count(*) FILTER (WHERE heartbeat_age_ms > 30000 AND conf_a1 > 0) AS a1_alive,
+       count(*) FILTER (WHERE heartbeat_age_ms > 30000 AND conf_a2 > 0) AS a2_alive,
+       round(avg(score_max) FILTER (WHERE heartbeat_age_ms > 30000)::numeric, 3) AS mean_max
+FROM worker_signal_samples
+WHERE worker_id = 'w2' OR 'w2' = '';
